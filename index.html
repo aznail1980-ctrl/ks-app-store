@@ -318,6 +318,7 @@ body.no-tab .toasts{bottom:calc(var(--safe-b) + 16px)}
 #splash .draw{stroke-dasharray:230;stroke-dashoffset:230;animation:draw 1.1s ease-out forwards}
 #splash .fill-in{opacity:0;animation:fadeIn .4s .8s forwards}
 #splash p{font-size:20px}
+#splash .splash-slow{font-family:var(--f-body);font-size:var(--t-14);color:var(--ink-2);text-align:center;max-width:260px}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes fadeIn{to{opacity:1}}
 
@@ -700,6 +701,13 @@ body.no-tab .toasts{bottom:calc(var(--safe-b) + 16px)}
   </svg>
   <p class="hand">앱 서랍 여는 중…</p>
 </div>
+<script>
+  // 시작이 10초 넘게 걸리면 안내 + '다시 시도' 버튼 (앱 파일을 받는 중에도 보이도록 일반 스크립트로 둠)
+  setTimeout(function () {
+    var s = document.getElementById("splash"); if (!s || s.classList.contains("out")) return;
+    s.insertAdjacentHTML("beforeend", '<p class="splash-slow">연결이 느려요. 와이파이나 데이터 연결을 확인하고 다시 시도해 주세요.</p><button type="button" class="btn btn-line" onclick="location.reload()">다시 시도</button>');
+  }, 10000);
+</script>
 
 <div id="root"></div>
 <div id="sheets"></div>
@@ -784,7 +792,7 @@ const ADMIN_EMAILS = ["aznail@hanmail.net"];
 // AI(Gemini) 키는 코드에 넣지 않습니다. 관리 → 설정에서 입력하면 Firestore(config/ai)에 저장됩니다.
 const AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"]; // 앞 모델이 없어지면 다음 모델로
 const ASSET_V   = "20261024";  // 일러스트 파일을 고치면 이 값을 바꿔 휴대폰 캐시를 새로 받게 합니다
-const APP_VERSION = "10.25-3"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
+const APP_VERSION = "11.14-1"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
 const NEW_DAYS  = 14;          // 며칠 안에 등록한 앱에 '새로 옴' 표시
 const CATS      = ["업무", "소통", "분석", "관리", "기타"];
 const CAT_ICON  = { "업무":"c-work", "소통":"c-talk", "분석":"c-chart", "관리":"c-manage", "기타":"c-etc" };
@@ -2240,7 +2248,7 @@ const App = {
     btn.setAttribute("aria-pressed", String(show)); btn.setAttribute("aria-label", show ? "비밀번호 숨기기" : "비밀번호 보기");
     btn.innerHTML = icon(show ? "i-eye-off" : "i-eye");
   },
-  logout: btn => busy(btn, async () => { await signOut(auth); toast("로그아웃했어요."); }),
+  logout: btn => busy(btn, async () => { const uid = S.me?.uid; await signOut(auth); if (uid) meCache.del(uid); toast("로그아웃했어요."); }),
 
   /* 이동 */
   openDetail: id => openDetail(id),
@@ -2655,17 +2663,41 @@ async function checkUpdate() {
 checkUpdate();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - LAST_CHECK > 10 * 60e3) checkUpdate(); });
 
+// 시작 화면이 3초 넘게 걸리면 지금 무엇을 기다리는지 보여 줌
+let BOOT_STEP = "로그인 확인 중", BOOT_SLOW = false;
+function bootStep(t) { BOOT_STEP = t; if (BOOT_SLOW) { const p = $("#splash p"); if (p) p.textContent = t + "…"; } }
+setTimeout(() => { BOOT_SLOW = true; bootStep(BOOT_STEP); }, 3000);
+// 이 기기에 저장해 둔 지난번 회원 정보 — 다음에 열 때 서버를 기다리지 않고 바로 시작 (진짜 권한은 보안 규칙이 지킴)
+const meCache = {
+  key: uid => "ks_me_" + uid,
+  get(uid) { try { return JSON.parse(store.get(this.key(uid)) || "null"); } catch { return null; } },
+  set(uid, d) { store.set(this.key(uid), JSON.stringify({ status: d.status, role: d.role, displayName: d.displayName || "", email: d.email || "" })); },
+  del(uid) { store.del(this.key(uid)); },
+};
+
 onAuthStateChanged(auth, async user => {
   if (UNSUB_USER) { UNSUB_USER(); UNSUB_USER = null; }
   LAST_STATUS = null;
   if (!user) { resetSession(); hideSplash(); renderLogin(); movedNotice(); return; }
   S.me = user;
-  if (!SIGNING_UP) { try { await ensureUserDoc(user); } catch (e) { console.warn(e); } }
+  // 전에 들어온 적 있는 기기면 지난번 회원 정보로 바로 화면을 열고, 최신 정보는 아래 실시간 구독으로 맞춤
+  const cached = meCache.get(user.uid);
+  if (cached?.status) { S.meData = cached; hideSplash(); LAST_STATUS = cached.status; routeByStatus(); }
+  else bootStep("회원 정보 받는 중");
+  let creating = false;
   // 회원 문서를 실시간으로 지켜봄 — 관리자가 승인하면 다시 로그인하지 않아도 바로 들어감
   UNSUB_USER = onSnapshot(doc(db, "users", user.uid), snap => {
-    if (!snap.exists()) return;
+    if (!snap.exists()) {
+      // 서버에도 회원 문서가 없으면(처음 로그인) 만들어 둠. 가입 중이면 가입 쪽에서 만듦
+      if (!snap.metadata.fromCache && !SIGNING_UP && !creating) {
+        creating = true;
+        ensureUserDoc(user).catch(e => { console.warn(e); hideSplash(); toast("회원 정보를 만들지 못했어요. 새로고침해 주세요.", "bad"); });
+      }
+      return;
+    }
     const prevRole = S.meData?.role;
     S.meData = snap.data();
+    meCache.set(user.uid, S.meData);
     hideSplash();
     // 관리자 이메일인데 회원 정보가 아직 '일반 회원'이면 스스로 관리자로 고쳐 둠
     if (isAdminEmail(user.email) && (S.meData.role !== "admin" || S.meData.status !== "approved")) {
