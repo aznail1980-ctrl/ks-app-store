@@ -15,7 +15,8 @@
 | `jeju/font/` | 제목 글꼴 제주명조 (SIL OFL, 사용 조건은 같은 폴더의 `OFL.txt`) |
 | `jeju/gsap.min.js` | 움직임 도구 GSAP (gsap.com 표준 무료 사용권) |
 | `assets/illust/guide-*.svg` | 설치 방법 안내 그림 |
-| `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | 홈 화면 아이콘 |
+| `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | 홈 화면 아이콘 (마지막 것은 안드로이드의 둥근 자르기용) |
+| `assets/brand/favicon-48.png` | 브라우저 탭 아이콘 |
 | `manifest.json` | 홈 화면에 추가했을 때의 이름·아이콘 |
 | `firestore.rules` | 보안 규칙. **진짜 보안은 여기서 지켜요** |
 | `redirect/` | 예전 주소(ks-app-store.web.app)에 남겨 둔 '이사 안내' 페이지 |

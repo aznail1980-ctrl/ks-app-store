@@ -6,9 +6,9 @@
 <title>KS 앱스토어</title>
 <meta name="description" content="직접 만든 앱을 친구·가족과 나눠 쓰는 제주 앱 마을">
 <!-- 경로는 모두 상대경로: GitHub Pages(하위 폴더 주소)에서도 그대로 동작 -->
-<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261225">
+<link rel="manifest" href="manifest.json?v=20261225">
 <meta name="theme-color" content="#FFF6E6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -280,16 +280,28 @@ body:not(.shell) #map{display:none}
 .rv .btn-text{color:var(--soft);font-size:14.5px;margin-left:-6px}
 /* 로그인·기다림: 위는 섬 그림, 아래는 종이 */
 .gate{min-height:100%;display:flex;flex-direction:column}
-.gate-art{position:relative;height:max(40dvh,250px);flex:none;overflow:hidden;background:linear-gradient(to top,var(--cream) 2%,#fff6e600 34%),url(jeju/art/j_home.webp?v=20261225) center 26%/cover}
+.gate-art{position:relative;height:max(40dvh,250px);flex:none;overflow:hidden}
+/* 로그인 화면의 섬: 그림 위 자리(%)에 앱 타일과 초가집을 세워 '앱이 사는 동네'로 보이게 */
+.isle{--y:15.5%;position:absolute;left:0;top:var(--y);width:100%;aspect-ratio:1024/2300;transform:translateY(calc(var(--y)*-1));background:url(jeju/art/j_home.webp?v=20261225) center/100% 100%}
+.gate-art::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(to top,var(--cream) 1%,#fff6e600 20%)}
+.town{--s:clamp(50px,13.4vw,60px);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)*-.5) 0 0 calc(var(--s)*-.5);z-index:2}
+.town b{position:absolute;inset:0;z-index:1;border-radius:27%;border:calc(var(--s)*.055) solid #fffdf8;background:url(jeju/art/tiles.webp?v=20261225) calc(var(--i)*100%/6) 0/700% 100%;box-shadow:0 5px 10px #1f2a1a66;animation:land .45s cubic-bezier(.2,1.5,.45,1) calc(.45s + var(--i)*.09s) backwards}
+.town img{position:absolute;height:calc(var(--s)*.36);bottom:calc(var(--s)*-.06);animation:rise .35s cubic-bezier(.2,1.4,.5,1) calc(.65s + var(--i)*.09s) backwards;transform-origin:50% 100%}
+.town img:nth-of-type(1){right:80%}.town img:nth-of-type(2){left:80%}.town img:nth-of-type(3){right:96%;bottom:22%}
+.town small{position:absolute;top:100%;left:50%;transform:translateX(-50%);z-index:2;margin-top:1px;font-size:calc(var(--s)*.25);font-weight:750;line-height:1.3;color:var(--ink);white-space:nowrap;font-style:normal;text-shadow:0 0 3px #fff8ea,0 0 3px #fff8ea,0 0 3px #fff8ea,0 0 2px #fff8ea,0 0 2px #fff8ea,0 0 2px #fff8ea,0 0 1px #fff8ea;animation:rise .35s ease-out calc(.7s + var(--i)*.09s) backwards}
+.gate .gate-ship{height:28px;bottom:auto;top:9%;z-index:1}
+@keyframes land{from{opacity:0;transform:translateY(-46px) scale(.7)}}
+@keyframes rise{from{opacity:0;transform:scale(.2)}}
 .gate-art::after{content:"";position:absolute;inset:-10%;background:radial-gradient(closest-side at 22% 40%,#fff6e6 40%,#fff6e600),radial-gradient(closest-side at 78% 56%,#fff6e6 44%,#fff6e600),radial-gradient(closest-side at 50% 20%,#fff6e6 30%,#fff6e600);animation:clear .9s .1s ease-in forwards}
 @keyframes clear{to{opacity:0;transform:scale(1.5)}}
 .gate-ship{position:absolute;height:44px;left:0;bottom:23%;animation:sail 9s linear infinite}
 @keyframes sail{from{transform:translateX(-70px)}to{transform:translateX(105vw)}}
 .gate-in{width:100%;max-width:440px;margin:0 auto;padding:4px var(--gr) calc(28px + var(--sb)) var(--gl);flex:1}
-.gate-in > .brand{font-family:var(--head);font-size:18px;color:var(--ink);margin:0 0 6px}
+.gate-in > .brand{font-family:var(--head);font-size:18px;color:var(--ink);margin:0 0 8px;display:flex;align-items:center;gap:8px}.brand img{width:28px;height:28px;border-radius:7px}
 .gate h1{font-size:34px;line-height:1.15}
 .gate-in > p{color:var(--soft);margin-top:8px}
 .gate form{margin-top:20px}.gate form .btn-block{margin-top:20px;min-height:54px;font-size:17px;border-radius:27px}
+@media (max-height:720px) and (max-width:899px){.gate-art::before{background:linear-gradient(to top,var(--cream) 0,#fff6e600 9%)}}
 .gate-links{display:flex;justify-content:space-between;margin-top:12px}
 .gate-links .btn-text,.gate-in > .btn-text{margin:0 -6px}
 /* 관리 */
@@ -361,7 +373,7 @@ details.fold ol{list-style:decimal;padding-left:1.4em;color:var(--soft);display:
   .zinfo::before,.info::before{content:"";position:absolute;inset:0 -150px;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}
   .zinfo::before{background:linear-gradient(to top,#fff3e0 0,#fff3e0e6 62%,#fff3e0b8 80%,#fff3e000)}
   .info::before{inset:0 -60px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);background:linear-gradient(to top,var(--bg) 0,color-mix(in srgb,var(--bg) 88%,transparent) 42%,color-mix(in srgb,var(--bg) 50%,transparent) 70%,transparent)}
-  .gate{flex-direction:row}.gate-art{height:auto;flex:1.2;background:linear-gradient(to left,var(--cream) 1%,#fff6e600 24%),url(jeju/art/j_home.webp?v=20261225) center 22%/cover}
+  .gate{flex-direction:row}.gate-art{height:auto;flex:1.2}.gate-art::before{background:linear-gradient(to left,var(--cream) 0,#fff6e600 13%)}.isle{--y:16%}.gate .gate-ship{height:48px;top:9%}.town{--s:clamp(64px,6vw,92px)}
   .gate-in{flex:none;width:480px;max-width:none;align-self:center;padding:40px 60px 40px 20px;margin:0}
   .gate h1{font-size:42px}
 }
@@ -464,7 +476,7 @@ const ADMIN_EMAILS = ["aznail@hanmail.net"];
 // AI(Gemini) 키는 코드에 넣지 않습니다. 관리 → 설정에서 입력하면 Firestore(config/ai)에 저장됩니다.
 const AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"]; // 앞 모델이 없어지면 다음 모델로
 const ASSET_V   = "20261225";  // 그림이나 지도를 고치면 이 값과 맨 위 주소의 ?v= 를 함께 바꿔요. 일러스트 파일을 고치면 이 값을 바꿔 휴대폰 캐시를 새로 받게 합니다
-const APP_VERSION = "12.25-1"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
+const APP_VERSION = "12.25-2"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
 const NEW_DAYS  = 14;          // 며칠 안에 등록한 앱에 '새로 옴' 표시
 const REMEMBER_KEY = "ks_saved_email";
 const RECENT_KEY   = "ks_recent_search";
@@ -1084,7 +1096,12 @@ function emptyHTML(kind) {
    ╚══════════════════════════════════════════════════════════╝ */
 const root = $("#root");
 function hideSplash() { const s = $("#splash"); if (!s || s.classList.contains("out")) return; s.classList.add("out"); setTimeout(() => s.remove(), 450); }
-const gate = inner => `<main class="gate"><div class="gate-art" aria-hidden="true"><img class="gate-ship" src="jeju/art/ferry.webp?v=${ASSET_V}" alt=""></div><section class="gate-in">${inner}</section></main>`;
+// 로그인 화면의 앱 동네: [하는 일, 가로 %, 세로 %, 집 수], 그림은 jeju/art/tiles.webp 의 순서. 실제 앱 이름은 로그인 전에 보이지 않게 그림만 씁니다
+const TOWN = [["버스", 30, 20, 3], ["용돈", 69.5, 20.2, 2], ["일정", 15.5, 26.6, 3], ["안전", 83, 26.8, 1], ["할 일", 50, 29.4, 3], ["음악", 29, 34.2, 2], ["놀이", 71, 34, 2]];
+const townHTML = () => TOWN.map(([t, x, y, n], i) => `<i class="town" style="left:${x}%;top:${y}%;--i:${i}"><b></b><small>${t}</small>${[1, 2, 3].slice(0, n).map(h => `<img src="jeju/art/house${(h + i) % 3 + 1}.webp?v=${ASSET_V}" alt="">`).join("")}</i>`).join("");
+const gate = inner => `<main class="gate"><div class="gate-art" aria-hidden="true"><div class="isle">${townHTML()}</div><img class="gate-ship" src="jeju/art/ferry.webp?v=${ASSET_V}" alt=""></div><section class="gate-in">${inner}</section></main>`;
+const BRAND = `<p class="brand"><img src="jeju/art/mark.webp?v=${ASSET_V}" alt="">KS 앱스토어</p>`;
+const showGate = inner => { const g = root.querySelector(".gate-in"); if (g) g.innerHTML = inner; else root.innerHTML = gate(inner); };
 function leaveShell() { S.shell = false; document.body.classList.remove("shell", "on-map"); MAP?.show(false); }
 
 function renderLogin() {
@@ -1100,7 +1117,7 @@ function renderLogin() {
       ${field({ id: "au-pw", label: "비밀번호", type: "password", placeholder: "6자 이상", auto: "new-password", pw: true })}
       ${field({ id: "au-pw2", label: "비밀번호 한 번 더", type: "password", auto: "new-password", pw: true })}
       <button type="submit" class="btn btn-ink btn-block">가입 신청 보내기</button>`;
-  root.innerHTML = gate(`<p class="brand">KS 앱스토어</p><h1 class="t">${login ? "우리끼리 쓰는<br>앱 마을" : "처음 오셨군요"}</h1>
+  showGate(`${BRAND}<h1 class="t">${login ? "우리끼리 쓰는<br>앱 마을" : "처음 오셨군요"}</h1>
     ${login ? "" : "<p>신청하면 관리자가 확인하고 문을 열어 드려요.</p>"}
     <form id="auth-form" novalidate onsubmit="event.preventDefault(); App.${login ? "login" : "signup"}(this.querySelector('[type=submit]'))">${form}</form>
     <div class="gate-links">${login ? `<button type="button" class="btn-text" onclick="App.authMode('signup')">처음이에요</button><button type="button" class="btn-text" onclick="App.resetPw(this)">비밀번호를 잊었어요</button>` : `<button type="button" class="btn-text" onclick="App.authMode('login')">이미 가입했어요</button>`}</div>`);
@@ -1110,7 +1127,7 @@ function renderLogin() {
 function renderStatus(type) {
   closeAllSheets(); leaveShell();
   const wait = type === "pending";
-  root.innerHTML = gate(`<h1 class="t">${wait ? "신청을 보냈어요" : "지금은 들어올 수 없어요"}</h1>
+  showGate(`${BRAND}<h1 class="t">${wait ? "신청을 보냈어요" : "지금은 들어올 수 없어요"}</h1>
     <p>${wait ? "관리자가 확인하면 이 화면이 저절로 바뀌어요. 창을 닫아도 괜찮아요."
       : "가입 신청이 승인되지 않았어요. 잘못된 것 같다면 앱스토어를 소개해 준 분께 알려 주세요."}</p>
     ${wait ? `<div class="acts" style="margin-top:22px"><button type="button" class="btn btn-line" onclick="App.guideStore()">${icon("i-addhome")}기다리는 동안 홈 화면에 두기</button></div>` : ""}
