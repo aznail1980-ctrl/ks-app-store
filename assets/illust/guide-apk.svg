@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 190" role="img" aria-label="휴대폰 위쪽 다운로드 완료 알림을 누르면 설치 창이 뜨고 설치 버튼을 누르는 그림">
 <!-- 안내: 다운로드 완료 알림 → 탭 → 설치 -->
 <style>
-.o{fill:#fff;stroke:#23211F;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.l{fill:none;stroke:#23211F;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.d{fill:none;stroke:#23211F;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.r{fill:none;stroke:#23211F;stroke-width:1.2;stroke-linecap:round;opacity:.3}
-.k{fill:#23211F}.y{fill:#FFE14D}
-.yo{fill:#FFE14D;stroke:#23211F;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.tx{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;font-size:13px;font-weight:600;fill:#23211F}
+.o{fill:#fff;stroke:#2B1C38;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.l{fill:none;stroke:#2B1C38;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.d{fill:none;stroke:#2B1C38;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.r{fill:none;stroke:#2B1C38;stroke-width:1.2;stroke-linecap:round;opacity:.3}
+.k{fill:#2B1C38}.y{fill:#FFB92E}
+.yo{fill:#FFB92E;stroke:#2B1C38;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tx{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;font-size:13px;font-weight:600;fill:#2B1C38}
 </style>
 <!-- 휴대폰 -->
 <path class="o" d="M42 10Q84 8.6 124 10Q138 11 138.6 26L139 168Q138.4 184 124 184.4Q84 186 42 184.6Q28 184 27.6 168L27 26Q27.6 11 42 10Z"/>

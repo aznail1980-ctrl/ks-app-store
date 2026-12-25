@@ -6,8 +6,13 @@
 //   2. 화면 글자·파일 목록으로 '지문'을 만들어 어제와 비교 → 바뀐 앱만 다음 단계로
 //   3. Gemini에게 사진을 보여 주고 한 줄 요약 · 화면별 설명 · 앱 소개를 받음
 //   4. Firestore guides/앱ID (가이드), apps/앱ID (소개) 에 저장
+//   5. 주소만 넣고 올린 앱이면 이름·지역·한 줄 할 일도 채움 (관리자가 정한 것은 건드리지 않음)
+//   6. 주소가 안 열리는 앱을 표시 (이틀째부터 관리 화면 '지금 하실 일'에 나옴)
+//   7. 지운 지 30일이 지난 앱을 후기·가이드와 함께 완전히 정리
 //
-//  누가 돌리나: GitHub Actions (.github/workflows/app-guides.yml), 매일 새벽 3시(한국 시간)
+//  누가 돌리나: GitHub Actions (.github/workflows/app-guides.yml)
+//   · 매일 새벽 3시(한국 시간): 전부
+//   · 두 시간마다(NEW_ONLY): 막 올라온 앱만. 1~5만 하고 6~7은 새벽에
 //  필요한 비밀값: FIREBASE_SERVICE_ACCOUNT (필수), GEMINI_API_KEY (선택 — 없으면 앱스토어 설정의 키를 씀)
 //
 //  ⚠️ 저장소가 공개라서 실행 기록(로그)도 누구나 볼 수 있어요.
@@ -18,12 +23,14 @@ import { gunzipSync } from "node:zlib";
 import admin from "firebase-admin";
 import { chromium, devices } from "playwright";
 import sharp from "sharp";
+import { ZONES, TRASH_DAYS, zoneOf, inTrash, toPurge, isFresh, opened, nextOpen, netDown, autoFill } from "./app-rules.mjs";
 
 const GUIDE_EXCLUDE = ["업무관리지원", "네모냥이"];        // index.html 의 GUIDE_EXCLUDE 와 같게
 const MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
 const REFERER = "https://aznail1980-ctrl.github.io/";       // 키 사용처를 이 사이트로 제한해 둔 경우 통과용
 const FORCE = process.env.FORCE === "true";                 // 바뀐 게 없어도 전부 새로 만들기
 const ONLY = (process.env.ONLY_APP || "").trim();           // 한 앱만 (앱 ID 또는 이름 일부)
+const NEW_ONLY = process.env.NEW_ONLY === "true" && !FORCE && !ONLY;   // 막 올라온 앱만
 const MAX_SHOTS = 4;
 const SHOT_WIDTH = 540;                                     // 저장하는 사진 폭(px)
 const SHOT_MAX_BYTES = 150_000;                             // 장당 이보다 크면 더 줄임 (문서 하나 1MB 제한)
@@ -51,13 +58,14 @@ let KEY = (process.env.GEMINI_API_KEY || "").trim();
 if (!KEY) KEY = (await db.doc("config/ai").get()).data()?.geminiKey || "";
 if (KEY) console.log("::add-mask::" + KEY);
 
-const apps = (await db.collection("apps").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+const all = (await db.collection("apps").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+const apps = all.filter(a => !inTrash(a) && (!NEW_ONLY || isFresh(a)));
 // 로그에 앱 이름·주소가 혹시라도 찍히면 *** 로 가려지게 등록
-for (const ap of apps) {
+for (const ap of all) {
   for (const v of [ap.url, ap.apkUrl, ap.name]) if (v && String(v).length >= 3) console.log("::add-mask::" + v);
   try { if (ap.url) console.log("::add-mask::" + new URL(ap.url).hostname); } catch {}
 }
-console.log(`앱 ${apps.length}개${FORCE ? " · 전부 새로 만들기" : ""}${ONLY ? " · 한 앱만" : ""}${KEY ? "" : " · AI 키 없음(사진만 찍음)"}`);
+console.log(`앱 ${apps.length}개${FORCE ? " · 전부 새로 만들기" : ""}${ONLY ? " · 한 앱만" : ""}${NEW_ONLY ? " · 새 앱만" : ""}${KEY ? "" : " · AI 키 없음(사진만 찍음)"}`);
 
 const browser = await chromium.launch();
 const DEVICE = { ...devices["Pixel 7"], locale: "ko-KR", timezoneId: "Asia/Seoul" };
@@ -83,7 +91,8 @@ async function capture(url, context = ctx) {
   const page = await context.newPage();
   page.on("dialog", d => d.dismiss().catch(() => {}));   // '정말 ~할까요?' 같은 창이 뜨면 항상 '취소'
   try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    if (res && !opened(res.status())) throw new Error(`주소가 안 열려요 (${res.status()})`);   // 오류 화면을 가이드로 찍지 않게
     await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
     await sleep(2500);                                         // 첫 화면 애니메이션이 끝나길 기다림
     // 지문 재료: 제목, 설명, 파일 목록(배포하면 이름이 바뀜), 화면 글자(숫자는 날마다 바뀌니 뺌)
@@ -165,6 +174,14 @@ async function capture(url, context = ctx) {
     return { shots, sig: sha([info.title, info.meta, info.assets, info.text].join("\n")), text: info.text.slice(0, 600), title: info.title };
   } finally { await page.close().catch(() => {}); }
 }
+// 안드로이드 앱 파일이 그 주소에 아직 있는지 (첫 1바이트만 받아 봄)
+async function fileThere(url) {
+  try {
+    const res = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(30_000) });
+    await res.body?.cancel().catch(() => {});
+    return opened(res.status);
+  } catch { return false; }
+}
 // 거의 같은 사진이면(스크롤해도 화면이 안 바뀐 경우) 빼기
 async function isDuplicate(png, list) {
   const tiny = b => sharp(b).resize(16, 32, { fit: "fill" }).grayscale().raw().toBuffer();
@@ -187,13 +204,16 @@ async function toWebp(png) {
 }
 
 // ── 2. AI에게 쓰게 하기 ──────────────────────────────────
-async function writeWithAI(ap, images, pageText, { manual = false } = {}) {
+async function writeWithAI(ap, images, page, { manual = false } = {}) {
   if (!KEY) return null;
   const n = images.length;
   const prompt =
     `당신은 작은 앱스토어 'KS 앱스토어'의 안내 담당이에요. ${n ? `첨부한 앱 화면 사진 ${n}장(순서대로 1~${n}번)과 ` : ""}아래 정보를 보고 JSON 하나로만 답하세요.\n` +
     `- description: 앱 소개 두 문장, 합쳐서 90자 안팎. 친구에게 슬쩍 추천하듯 다정하고 재치 있게. 첫 문장은 무엇을 하는 앱인지, 둘째 문장은 언제 쓰면 좋은지. 과장이나 없는 기능은 쓰지 마세요.\n` +
-    `- features: 이 앱으로 할 수 있는 일 3~5개, 각각 12자 이내.\n` +
+    `- features: 이 앱으로 할 수 있는 일 3~5개, 각각 11자 이내.\n` +
+    `- want: 이 앱으로 하고 싶은 일 하나를 10자 이내로. 예: 용돈 적기, 버스 보기.\n` +
+    (ap.nameAuto ? `- name: 앱 이름. 화면 제목이나 화면에 적힌 이름이 있으면 그 이름을 쓰고(20자 이내), 지금 이름이 맞으면 그대로 두세요.\n` : "") +
+    (ap.catAuto ? `- category: 다음 다섯 가운데 하나. ${Object.entries(ZONES).map(([k, v]) => `${k}(${v})`).join(", ")}\n` : "") +
     `- oneLine: 가이드 맨 위에 둘 한 줄 요약, 30자 이내.\n` +
     (n ? `- shots: 사진마다 하나씩, 정확히 ${n}개, 순서대로. 각각 {"keep": true 또는 false, "step": "설명"}.\n` +
          `  keep: ${manual ? "모두 true." : "로그인·회원가입·비밀번호 입력 화면, 빈 화면, 로딩 화면, 오류 화면이면 false. 앱의 실제 기능이 보이는 화면이면 true."}\n` +
@@ -201,9 +221,9 @@ async function writeWithAI(ap, images, pageText, { manual = false } = {}) {
        : `- shots: 빈 배열.\n`) +
     `- 근거 규칙: 이 앱에 대해 확실한 건 [관리자가 쓴 원래 소개], [관리자 메모], 그리고 실제 앱 화면(로그인 화면 제외)뿐이에요. 앱 이름이나 주소만 보고 무슨 앱인지 짐작하지 마세요(예: 이름에 Rich가 있다고 돈·주식 앱이라고 쓰면 안 돼요). 근거가 부족하면 확실한 내용만 짧게 쓰세요. 로그인 화면 사진이나 로그인 화면 글자는 앱 내용의 근거가 아니에요.\n` +
     `이모지와 마크다운은 쓰지 마세요.\n` +
-    `{"description":"","features":[],"oneLine":"","shots":[{"keep":true,"step":""}]}\n\n` +
-    `[앱 이름] ${ap.name || ""}\n[카테고리] ${ap.category || "기타"}\n[종류] ${ap.apkUrl ? "안드로이드 앱(APK)" : "웹앱"}\n` +
-    `[관리자 메모] ${ap.aiMemo || "(없음)"}\n[관리자가 쓴 원래 소개] ${origDesc(ap) || "(없음)"}\n[화면 글자 일부] ${pageText || "(없음)"}`;
+    `{"description":"","features":[],"want":"",${ap.nameAuto ? '"name":"",' : ""}${ap.catAuto ? '"category":"",' : ""}"oneLine":"","shots":[{"keep":true,"step":""}]}\n\n` +
+    `[앱 이름] ${ap.name || ""}\n[지역] ${zoneOf(ap)}(${ZONES[zoneOf(ap)]})\n[종류] ${ap.apkUrl ? "안드로이드 앱(APK)" : "웹앱"}\n` +
+    `[관리자 메모] ${ap.aiMemo || "(없음)"}\n[관리자가 쓴 원래 소개] ${origDesc(ap) || "(없음)"}\n[화면 제목] ${page?.title || "(없음)"}\n[화면 글자 일부] ${page?.text || "(없음)"}`;
   const parts = [{ text: prompt }];
   for (const src of images) {
     const m = String(src).match(/^data:(image\/[\w+.-]+);base64,(.+)$/);
@@ -228,6 +248,7 @@ async function writeWithAI(ap, images, pageText, { manual = false } = {}) {
         return {
           description: tidy(j.description, 300),
           features: (Array.isArray(j.features) ? j.features : []).map(f => tidy(f, 20)).filter(Boolean).slice(0, 5),
+          want: tidy(j.want, 14), name: tidy(j.name, 24), category: String(j.category || "").trim(),
           oneLine: tidy(j.oneLine, 60),
           // 사진별 판단: 남길지(keep) + 설명(step). 답이 모자라면 남기는 쪽으로
           shots: Array.from({ length: n }, (_, i) => {
@@ -242,6 +263,7 @@ async function writeWithAI(ap, images, pageText, { manual = false } = {}) {
 }
 
 // ── 3. 앱마다 돌기 ────────────────────────────────────────
+const opens = [];                                                // 주소 확인 결과 { ap, ok }
 const stat = { checked: 0, updated: 0, failed: 0, skipped: 0 };
 for (const ap of apps) {
   if (ONLY && ap.id !== ONLY && !norm(ap.name).includes(norm(ONLY))) continue;
@@ -259,18 +281,23 @@ for (const ap of apps) {
       try { cap = await capture(ap.url, sctx); }
       catch (e) { console.log(`${tag(ap.id)} 화면을 못 찍었어요: ${clean(e)}`); }
       finally { if (sctx !== ctx) await sctx.close().catch(() => {}); }
-    }
+      opens.push({ ap, ok: !!cap });
+    } else if (ap.apkUrl && !NEW_ONLY) opens.push({ ap, ok: await fileThere(ap.apkUrl) });
+    // 안 열린 앱은 지금 있는 가이드와 소개를 그대로 두고 내일 다시 봄
+    if (ap.url && !ap.apkUrl && !cap && ap.description) { stat.failed++; continue; }
     // 지문: 앱 정보 + 화면 지문 + 직접 올린 사진
-    const fp = sha(JSON.stringify([
-      ap.name, ap.url, ap.apkUrl, ap.category, ap.aiMemo || "", ap.autoDesc !== false, off,
+    // (지역을 옮긴 것만으로는 소개를 다시 쓰지 않음. 예전 방식의 지문도 알아봐서 한꺼번에 새로 쓰는 일이 없게 함)
+    const finger = (name, ...cat) => sha(JSON.stringify([
+      name, ap.url, ap.apkUrl, ...cat, ap.aiMemo || "", ap.autoDesc !== false, off,
       cap?.sig || "", manual.map(s => s.src.length + s.src.slice(-24)),
     ]));
+    const fp = finger(ap.name);
     const needDesc = ap.autoDesc !== false && (!ap.description || ap.descBy !== "ai");
-    if (!FORCE && fp === ap.autoFp && !needDesc) { stat.skipped++; console.log(`${tag(ap.id)} 바뀐 것 없음`); continue; }
+    if (!FORCE && (fp === ap.autoFp || finger(ap.name, ap.category) === ap.autoFp) && !needDesc) { stat.skipped++; console.log(`${tag(ap.id)} 바뀐 것 없음`); continue; }
 
     // AI에게 보여 줄 사진: 직접 올린 사진이 있으면 그것, 없으면 방금 찍은 사진
     const images = manual.length ? manual.map(s => s.src) : (cap?.shots || []);
-    const ai = await writeWithAI(ap, images, cap?.text, { manual: manual.length > 0 });
+    const ai = await writeWithAI(ap, images, cap, { manual: manual.length > 0 });
 
     // AI가 '로그인 화면·빈 화면'이라고 한 사진은 뺌 (직접 올린 사진은 모두 남김)
     const keep = images.map((_, i) => i).filter(i => !ai || ai.shots[i]?.keep !== false);
@@ -290,7 +317,10 @@ for (const ap of apps) {
     if (loginOnly || usedSession) upd.needsLogin = true;      // 로그인이 필요한 앱이라고 기억 (로그인 기록 만들 때 목록에 나옴)
     if (hasGuide) upd.guideAt = now;
     if (ai) {
-      upd.autoFp = fp;                                          // AI까지 성공했을 때만 '처리함'으로 기록 → 실패하면 내일 다시
+      const auto = autoFill(ap, ai, keep.length > 0);           // 주소만 넣고 올린 앱이면 이름·지역·할 일도 채움
+      if (ap.autoDesc === false) delete auto.want;
+      Object.assign(upd, auto);
+      upd.autoFp = finger(upd.name || ap.name);                 // AI까지 성공했을 때만 '처리함'으로 기록 → 실패하면 내일 다시
       if (ap.autoDesc !== false) {
         Object.assign(upd, { description: ai.description, features: ai.features, descBy: "ai", descAt: now });
         if (ap.description && ap.descBy !== "ai" && !ap.descManual) upd.descManual = ap.description;   // 직접 썼던 소개는 보관
@@ -306,11 +336,29 @@ for (const ap of apps) {
   }
 }
 
-// ── 4. 지운 앱의 가이드 정리 + 실행 기록 ─────────────────────
-if (!ONLY) {
-  const ids = new Set(apps.map(a => a.id));
-  for (const d of (await db.collection("guides").get()).docs) if (!ids.has(d.id)) { await d.ref.delete(); console.log(`${tag(d.id)} 지운 앱의 가이드 정리`); }
+// ── 4. 안 열리는 앱 표시 · 지운 앱 정리 · 실행 기록 (새벽에만) ─────
+if (!ONLY && !NEW_ONLY) {
+  if (netDown(opens)) console.log("::warning::모든 앱이 안 열려요. 실행 컴퓨터의 인터넷 문제로 보고 이번에는 세지 않아요.");
+  else for (const { ap, ok } of opens) {
+    const u = nextOpen(ap, ok); if (!u) continue;
+    await db.doc(`apps/${ap.id}`).update({ ...u, openAt: now }).catch(e => console.log(`${tag(ap.id)} 열림 표시 실패: ${clean(e)}`));
+    if (!ok) { stat.broken = (stat.broken || 0) + 1; console.log(`${tag(ap.id)} ${u.openFail}일째 안 열림`); }
+  }
+  // 지운 지 30일이 지난 앱: 후기 → 가이드 → 앱 순서로 지움 (중간에 멈춰도 다음 날 이어서 지워짐)
+  for (const ap of toPurge(all)) {
+    try {
+      const fresh = (await db.doc(`apps/${ap.id}`).get()).data();
+      if (!fresh || !toPurge([fresh]).length) continue;           // 그 사이 되살렸으면 그대로 둠
+      for (const d of (await db.collection("reviews").where("appId", "==", ap.id).get()).docs) await d.ref.delete();
+      await db.doc(`guides/${ap.id}`).delete();
+      await db.doc(`apps/${ap.id}`).delete();
+      stat.purged = (stat.purged || 0) + 1;
+      console.log(`${tag(ap.id)} 지운 지 ${TRASH_DAYS}일이 지나 완전히 정리`);
+    } catch (e) { console.log(`${tag(ap.id)} 정리 실패: ${clean(e)}`); }
+  }
+  const ids = new Set(all.map(a => a.id));
+  for (const d of (await db.collection("guides").get()).docs) if (!ids.has(d.id)) { await d.ref.delete(); console.log(`${tag(d.id)} 없는 앱의 가이드 정리`); }
 }
-await db.doc("config/guidesRun").set({ at: now, ...stat, noAi: !KEY, force: FORCE, only: !!ONLY });
+if (!NEW_ONLY) await db.doc("config/guidesRun").set({ at: now, ...stat, noAi: !KEY, force: FORCE, only: !!ONLY });
 await browser.close();
 console.log(`끝: 살펴봄 ${stat.checked} · 새로 만듦 ${stat.updated} · 그대로 ${stat.skipped} · 실패 ${stat.failed}`);

@@ -1,5 +1,7 @@
 # KS 앱스토어 — 초간단 가이드 · AI 소개 자동 만들기
-# 매일 새벽 3시(한국 시간)에 앱마다 화면을 찍어 보고, 바뀐 앱만 AI가 가이드와 소개를 새로 씁니다.
+# 매일 새벽 3시(한국 시간): 앱마다 화면을 찍어 보고, 바뀐 앱만 AI가 가이드와 소개를 새로 씁니다.
+#   안 열리는 앱을 표시하고, 지운 지 30일이 지난 앱을 정리합니다.
+# 두 시간마다: 막 올라온 앱이 있는지만 보고, 있으면 그 앱만 바로 처리합니다. 없으면 1분 안에 끝납니다.
 # 손으로 돌리기: GitHub 저장소 → Actions → 이 작업 → Run workflow
 # 필요한 비밀값(Settings → Secrets and variables → Actions):
 #   FIREBASE_SERVICE_ACCOUNT  (필수) Firebase 서비스 계정 키 파일 내용
@@ -10,7 +12,8 @@ name: 앱 가이드·소개 자동 만들기
 
 on:
   schedule:
-    - cron: "0 18 * * *"          # 매일 18:00 UTC = 한국 시간 새벽 3시
+    - cron: "0 18 * * *"          # 매일 18:00 UTC = 한국 시간 새벽 3시 (아래 NEW_ONLY 의 글자와 같아야 함)
+    - cron: "37 */2 * * *"        # 두 시간마다 새 앱만
   workflow_dispatch:
     inputs:
       force:
@@ -34,6 +37,8 @@ jobs:
     # 2026-10-27: ubuntu-latest 가 26.04로 바뀌며 화면 찍는 도구(Playwright) 준비가 실패 → 지원되는 24.04로 고정
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      NEW_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule != '0 18 * * *' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -44,16 +49,29 @@ jobs:
       - name: 준비물 설치
         working-directory: scripts
         timeout-minutes: 15
-        run: |
-          npm install --no-audit --no-fund --loglevel=error
-          npx playwright install --with-deps chromium > /dev/null
+        run: npm install --no-audit --no-fund --loglevel=error
+
+      - name: 새 앱이 있는지 보기 (두 시간마다 도는 가벼운 확인)
+        id: fresh
+        if: env.NEW_ONLY == 'true'
+        working-directory: scripts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node check-new.mjs
+
+      - name: 화면 찍는 도구 설치
+        if: env.NEW_ONLY != 'true' || steps.fresh.outputs.go == 'true'
+        working-directory: scripts
+        timeout-minutes: 15
+        run: npx playwright install --with-deps chromium > /dev/null
 
       # 2026-10-26: apt 로 한글 글꼴을 받다가 23분이 걸려 시간 초과 → 글꼴 파일만 바로 받음 (몇 초). 실패할 때만 apt 로
       - name: 한글 글꼴 설치 (화면 사진의 한글이 네모로 깨지지 않게)
+        if: env.NEW_ONLY != 'true' || steps.fresh.outputs.go == 'true'
         timeout-minutes: 10
         run: |
           mkdir -p ~/.local/share/fonts
-          # 이모지 글꼴은 위 '준비물 설치'(playwright --with-deps)가 함께 설치함
+          # 이모지 글꼴은 위 '화면 찍는 도구 설치'(playwright --with-deps)가 함께 설치함
           if ! curl -fsSL --retry 3 --max-time 120 -o ~/.local/share/fonts/NotoSansKR.ttf "https://github.com/google/fonts/raw/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf"; then
             sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null
           fi
@@ -61,6 +79,7 @@ jobs:
           if fc-list | grep -qi "Noto Sans KR\|Noto Sans CJK"; then echo "한글 글꼴 준비됨"; else echo "::warning::한글 글꼴을 찾지 못했어요. 사진의 한글이 깨질 수 있어요."; fi
 
       - name: 가이드 만들기
+        if: env.NEW_ONLY != 'true' || steps.fresh.outputs.go == 'true'
         working-directory: scripts
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
