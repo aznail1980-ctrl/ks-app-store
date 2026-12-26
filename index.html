@@ -7,24 +7,29 @@
 <meta name="description" content="직접 만든 앱을 친구·가족과 나눠 쓰는 제주 앱 마을">
 <!-- 경로는 모두 상대경로: GitHub Pages(하위 폴더 주소)에서도 그대로 동작 -->
 <link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261225">
-<link rel="manifest" href="manifest.json?v=20261225">
-<meta name="theme-color" content="#FFF6E6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261226">
+<link rel="manifest" href="manifest.json?v=20261226">
+<meta name="theme-color" content="#6eaaf1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KS 앱스토어">
 
 <!-- 글꼴: 제목은 제주명조(jeju/font, SIL OFL), 나머지는 Pretendard(SIL OFL) -->
-<link rel="stylesheet" href="jeju/font/title.css?v=20261225">
+<link rel="stylesheet" href="jeju/font/title.css?v=20261226">
 <link rel="preload" href="jeju/font/t0.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<!-- 전에 들어온 적 있는 기기면 섬 그림을 미리 받기 시작 -->
-<script>try{if(localStorage.getItem("ks_apps"))document.head.append(Object.assign(document.createElement("link"),{rel:"preload",as:"fetch",crossOrigin:"anonymous",href:"jeju/art/j_home.webp?v=20261225"}))}catch(e){}</script>
+<!-- 본문 글꼴은 뒤에서 받는다: 이 주소가 느려도 시작 화면은 바로 뜬다 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<!-- 첫 화면에 꼭 필요한 것부터 받기 시작: 가벼운 섬 그림(모두 120KB, 지도가 켜지면 바로 가져다 씀)과 로그인·목록 도구 -->
+<link rel="preload" as="image" href="jeju/art/sp_near.webp?v=20261226" fetchpriority="high"><link rel="preload" as="image" href="jeju/art/sp_far.webp?v=20261226">
+<script>window.EARLY={};[innerWidth>=900?"j_home_w":"j_home_s","house1_s","house2_s","house3_s","ferry_s","bus_s"].forEach(function(n,i){(EARLY[n]=fetch("jeju/art/"+n+".webp?v=20261226",{priority:i?"auto":"high"}).then(function(r){if(!r.ok)throw 0;return r.blob()})).catch(function(){})})</script>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js">
 <!-- 지도 엔진: 못 받아도 앱은 목록으로 열립니다 -->
-<script src="jeju/gsap.min.js?v=20261225" defer></script>
-<script src="jeju/map.js?v=20261225" defer></script>
+<script src="jeju/gsap.min.js?v=20261226" defer></script>
+<script src="jeju/map.js?v=20261226" defer></script>
 
 <style>
 /* ════════════════════════════════════════════════════════════
@@ -44,12 +49,14 @@
   --body:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
   --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
   --gl:max(20px,env(safe-area-inset-left,0px)); --gr:max(20px,env(safe-area-inset-right,0px));
+  --vh:100%;            /* 화면 높이. 아이폰 홈 화면 앱은 100% 가 시계 띠만큼 짧아서 100vh 로 바꿔 쓴다 */
+  --bleed:0px;          /* 아이폰 사파리에서 아래 단추 줄 뒤로 더 그리는 길이 */
   --panel:440px;        /* 넓은 화면에서 오른쪽 칸 폭 */
 }
 /* ════════════════ 2. 기본 ════════════════ */
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{height:100%;margin:0;overflow:hidden;background:var(--cream)}
+html,body{height:100%;margin:0;overflow:hidden;background:#6eaaf1}   /* 맨 위 시계 띠의 색: 시작 화면 하늘빛으로 시작해, 그다음은 edge() 가 지금 그림에 맞춰 바꾼다 */
 body{color:var(--ink);font:16px/1.55 var(--body);letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 img,svg{display:block;max-width:100%}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit;margin:0}
@@ -111,12 +118,21 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 .seg input:checked + label{background:var(--ink);color:var(--cream)}
 .seg input:focus-visible + label{outline:3px solid #b4570b;outline-offset:2px}
 
-/* 앱 아이콘: 진짜 아이콘 → 없으면 이름 첫 글자 */
+/* 앱 아이콘: 진짜 아이콘 → 없으면 그 지역 물건을 그린 타일 */
 .ico{position:relative;display:block;flex:none;width:var(--sz);height:var(--sz);border-radius:27%;overflow:hidden;background:var(--sand);box-shadow:0 0 0 1px #2b1c3817}
-.ico i{position:absolute;inset:0;display:grid;place-items:center;font:400 calc(var(--sz)*.5)/1 var(--head);-webkit-text-stroke:.03em currentColor}
-.ico i.e{font-family:var(--body)}
-.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--paper)}
-.avatar{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--sand);font:400 20px/1 var(--head);-webkit-text-stroke:.03em currentColor}
+.ico i{position:absolute;inset:0;border-radius:inherit;background:url(jeju/art/things.webp?v=20261226) calc(var(--n)*25%) calc(var(--m)*100%)/500% 200%,var(--c)}
+.ico i.e{display:grid;place-items:center;background:var(--sand);font:400 calc(var(--sz)*.5)/1 var(--body)}
+.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}.ico img.on{opacity:1;background:var(--paper)}
+/* 회원 표시: 제주에 사는 동물 아홉. 가입한 순서대로 겹치지 않게 저절로 정한다 */
+.pet{position:relative;flex:none;width:var(--sz);height:var(--sz);background:url(jeju/art/animals.webp?v=20261226) calc(var(--n)*50%) calc(var(--m)*50%)/300% 300%}
+.pet::before{content:"";position:absolute;z-index:-1;left:14%;right:14%;bottom:1%;height:11%;border-radius:50%;background:radial-gradient(closest-side,#2b1c3842,#2b1c3800)}
+/* 꼬마 등대: 쉴 때는 불빛이 숨쉬고, 생각할 때는 빛이 돈다 */
+.lamp{position:relative;display:block;flex:none;height:var(--h);aspect-ratio:213/330;isolation:isolate}.lamp img{position:static!important;display:block;width:100%;height:100%!important}
+.lamp::before,.lamp::after{content:"";position:absolute;z-index:-1;left:50%;top:21%;border-radius:50%;translate:-50% -50%}
+.lamp::before{height:62%;aspect-ratio:1;background:radial-gradient(circle,#ffc64f 0 34%,#ffc64f80 50%,#ffc64f00 70%);animation:glow 1.5s ease-in-out infinite alternate}
+.lamp::after{height:150%;aspect-ratio:1;background:conic-gradient(from 60deg,#ffc64f00,#ffc64fe6 30deg,#ffc64f00 60deg 180deg,#ffc64fe6 210deg,#ffc64f00 240deg);-webkit-mask:radial-gradient(circle,#000 20%,#0000 70%);mask:radial-gradient(circle,#000 20%,#0000 70%);opacity:0;transition:opacity .3s}
+.lamp.think::after{opacity:1;animation:sp-spin 1.6s linear infinite}
+@keyframes glow{from{opacity:.45;transform:scale(.86)}to{opacity:1;transform:scale(1.08)}}
 .stars{display:inline-flex;gap:1px;vertical-align:-2px}
 .stars .ic{width:16px;height:16px;stroke:none;fill:#dccaa9}.stars .on{fill:#e08a06}
 .skel{display:block;border-radius:8px;background:#f1e2c9;animation:breath 1.4s ease-in-out infinite alternate}
@@ -135,10 +151,24 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 .end{font-size:14.5px;color:var(--soft);padding:16px 0 4px;border-top:1.5px solid var(--line)}
 
 /* ════════════════ 4. 지도 ════════════════ */
-#map{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--cream) center/cover no-repeat}
+#map{position:absolute;left:0;right:0;top:0;height:calc(var(--vh) + var(--bleed));overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--cream) center/cover no-repeat}
 #map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #map #gl{opacity:0;transition:opacity .5s}#map.ready #gl{opacity:1}
-#stage{position:absolute;inset:0;margin:0 auto;height:100%}
+#stage{position:absolute;inset:0 0 auto;margin:0 auto;height:calc(100% - var(--bleed))}
+#stage::before{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:linear-gradient(var(--tint,transparent),transparent);pointer-events:none}
+.zinfo::after,.info::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--bleed);background:var(--bg,#fff3e0)}
+/* 아이폰 사파리: 아래 단추 줄 뒤까지 그림을 깐다 */
+@supports (-webkit-touch-callout:none){@media (max-width:899px) and (display-mode:browser){:root{--bleed:150px}}
+@media (max-width:899px) and (display-mode:standalone){:root{--vh:100vh}html{height:auto;min-height:calc(100% + env(safe-area-inset-top))}body{height:100vh}.sheet{bottom:calc(100% - 100vh)!important}}}
+/* 휴대폰을 옆으로 눕히면 섬 이름표가 겹치니, 세워 달라고 하고 목록으로 가는 길을 준다 */
+#turn{display:none}
+@media (max-height:430px) and (min-width:500px) and (max-width:959px){
+  #turn{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;gap:26px;padding:0 calc(24px + env(safe-area-inset-right,0px)) var(--bleed) calc(24px + env(safe-area-inset-left,0px));background:url(jeju/art/j_home_s.webp?v=20261226) center 26%/cover}
+  #turn .lamp{--h:min(62vh,210px)!important;filter:drop-shadow(0 6px 14px #2b1c3866)}
+  #turn div{background:var(--paper);border-radius:22px;padding:20px 24px 22px;max-width:380px}
+  #turn h2{font:400 26px/1.25 var(--head);-webkit-text-stroke:.034em currentColor}#turn p{margin:4px 0 14px;color:var(--soft)}
+  body.on-map:has(#turn) #stage{visibility:hidden}
+}
 #map svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .layer{position:absolute;inset:0;pointer-events:none;visibility:hidden}
 .layer.on button,.layer.on a{pointer-events:auto}
@@ -148,7 +178,7 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 #hello{margin:10px 20px 0;font-size:31px;line-height:1.15}
 /* 지도 글자: 종이 지도처럼 크림색 테두리를 두른다 */
 .map{position:absolute;left:0;top:0;will-change:transform;-webkit-text-stroke:5px #fff8ea;paint-order:stroke fill;text-align:center;white-space:nowrap;display:block;min-width:44px;min-height:44px;visibility:hidden}
-.zone{padding:4px 8px}.zone small,.zone em{display:block;font:700 14px/1.2 var(--body);letter-spacing:-.01em}.zone em{margin-top:3px}
+.zone{padding:4px 8px}.zone small{display:block;font:700 14px/1.2 var(--body);letter-spacing:-.01em}
 .zone span{position:relative;font-family:var(--head);font-size:33px;line-height:1.05;letter-spacing:-.05em;display:block;-webkit-text-stroke:.036em var(--ink)}
 .zone span::before{content:attr(data-t);position:absolute;inset:0;z-index:-1;-webkit-text-stroke:7px #fff8ea}
 .mk{width:84px;padding:0}.mk .ico{margin:0 auto 1px;border-radius:12px;overflow:visible;-webkit-text-stroke:0;box-shadow:0 0 0 2.5px #fff8ea,0 5px 10px #2b1c3866}.mk .ico img,.mk .ico i{border-radius:12px}
@@ -158,7 +188,7 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 #dock{position:absolute;left:0;right:0;bottom:0;padding:0 20px calc(14px + var(--sb))}
 #key{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 22px;font-size:14px;font-weight:650}#key img{height:17px}
 #ask{position:relative;width:100%;height:54px;border-radius:27px;background:#fffdf7;display:flex;align-items:center;padding:0 18px 0 74px;font-size:17px;font-weight:650;text-align:left;box-shadow:inset 0 0 0 1.5px var(--ink)}
-#ask img{position:absolute;left:18px;bottom:1.5px;height:68px}#ask span{flex:1}
+#ask .lamp{position:absolute;left:20px;bottom:1.5px}#ask > span:not(.lamp){flex:1}
 #dock h2{font-size:15px;line-height:1.3;font-weight:750;margin:16px 0 8px}#dock.empty h2{display:none}
 #quick{display:grid;grid-template-columns:repeat(4,1fr)}
 #quick > *{display:block;text-align:center;font-size:13.5px;font-weight:650;line-height:1.3;letter-spacing:-.03em;text-decoration:none;min-width:0}
@@ -173,6 +203,7 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 .zinfo > small{font-size:15px;font-weight:700}.zinfo h2{font-size:42px;line-height:1.1;margin:0 0 4px}.zinfo p{margin:0 0 8px;font-size:16.5px}
 .zinfo p.end{border:0;padding:0;margin:6px 0 0;font-size:14px}
 .info{position:absolute;left:0;right:0;bottom:0;padding:110px 20px calc(20px + var(--sb));visibility:hidden;color:#fff8ea;background:linear-gradient(to top,var(--bg) 0,color-mix(in srgb,var(--bg) 88%,transparent) 42%,color-mix(in srgb,var(--bg) 50%,transparent) 70%,transparent)}
+.info.sea{padding-top:44px}
 .info small{display:block;font-size:14.5px;font-weight:650;margin-bottom:4px}
 .info h2{font-size:33px;line-height:1.15;margin:0 0 6px}.info p{margin:0 0 15px;font-size:16.5px}
 .info .row{border:0;padding:0}.info .ico{color:var(--ink)}
@@ -187,9 +218,10 @@ mark{background:#ffe08a;color:inherit;border-radius:3px}
 #map.busy #mwait{display:flex}
 
 /* ════════════════ 5. 화면 틀 ════════════════ */
-#root{position:fixed;inset:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--cream)}
+#root{position:absolute;left:0;right:0;top:0;height:calc(var(--vh) + var(--bleed));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--cream)}
 body.on-map #root{display:none}
 body:not(.shell) #map{display:none}
+@media (max-width:899px){body.shell:not(.on-map) #map{display:none}}   /* 다른 화면에 덮인 지도는 화면 읽기 기능에도 안 잡히게 */
 .skip{position:absolute;left:-999px;top:0;z-index:300;background:var(--ink);color:#fff;padding:12px 16px;border-radius:0 0 12px 0}.skip:focus{left:0}
 /* 위쪽 메뉴 막대: 넓은 화면, 그리고 지도 파일을 못 받아 목록으로 대신할 때 */
 .bar{display:none;align-items:center;gap:2px;position:sticky;top:0;z-index:20;background:var(--cream);padding:calc(var(--st) + 12px) 14px 10px 20px}
@@ -197,11 +229,11 @@ body:not(.shell) #map{display:none}
 .bar b{font-size:20px;flex:1}
 .bar a{min-height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;font-weight:700;color:var(--soft);text-decoration:none}
 .bar a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2.5px}
-.view{padding:0 var(--gr) calc(40px + var(--sb)) var(--gl);max-width:640px;margin:0 auto}
+.view{padding:0 var(--gr) calc(40px + var(--sb) + var(--bleed) + var(--kb,0px)) var(--gl);max-width:640px;margin:0 auto}
 .view:focus{outline:none}
 #offline{position:fixed;left:50%;top:calc(var(--st) + 66px);transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:22px;background:var(--ink);color:#fff8ea;font-size:14.5px;font-weight:650;width:max-content;max-width:calc(100vw - 32px)}
 /* 페이지 맨 위 풍경: 아래로 갈수록 바탕색으로 사라진다 */
-.strip{position:relative;margin:0 calc(-1*var(--gr)) 6px calc(-1*var(--gl));height:calc(176px + var(--st));padding:calc(var(--st) + 12px) var(--gr) 0 12px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;background:linear-gradient(to top,var(--cream) 4%,#fff6e6b0 34%,#fff6e600 72%),var(--art) center var(--y,24%)/cover}
+.strip{position:relative;margin:0 calc(-1*var(--gr)) 6px calc(-1*var(--gl));height:calc(176px + var(--st));padding:calc(var(--st) + 12px) var(--gr) 0 12px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;background:linear-gradient(var(--sky),transparent 34px),linear-gradient(to top,var(--cream) 4%,#fff6e6b0 30%,#fff6e600 62%),var(--art) center 0/cover}
 .strip h1{font-size:36px;line-height:1.1;padding-left:calc(var(--gl) - 12px)}
 .sec{margin-top:34px}
 .sec > h2,.h2{font:400 24px/1.25 var(--head);-webkit-text-stroke:.034em currentColor;letter-spacing:-.045em;margin-bottom:8px}
@@ -210,13 +242,41 @@ body:not(.shell) #map{display:none}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
 /* 시작 화면 */
-#splash{position:fixed;inset:0;z-index:400;background:var(--cream) center/cover no-repeat;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;transition:opacity .4s}
+#splash{position:absolute;left:0;right:0;top:0;height:var(--vh);z-index:400;overflow:hidden;overflow:clip visible;background:linear-gradient(#6eaaf1,#8abeef calc(100% - 500px),#cfe2ea calc(100% - 350px),#6b7a3a calc(100% - 330px),#d6bd94 calc(100% - 325px) calc(100% - 270px),#6f6f3e calc(100% - 262px),#2e3722);text-align:center;transition:opacity .35s .12s}
+#splash::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:var(--bleed);background:#2e3722}
 #splash.out{opacity:0;pointer-events:none}
-#splash p{font:400 26px/1.3 var(--head);-webkit-text-stroke:.034em currentColor;letter-spacing:-.045em}
-#splash .splash-slow{font:16px/1.5 var(--body);-webkit-text-stroke:0;max-width:270px}
+.sp-say{position:absolute;left:20px;right:20px;top:17%;display:grid;justify-items:center;gap:8px;text-shadow:0 0 18px #fff8eacc}
+.sp-say b{font:400 34px/1.2 var(--head);-webkit-text-stroke:.034em currentColor;letter-spacing:-.045em}
+.sp-say p{min-height:22px;font:650 15px/1.45 var(--body);max-width:290px}
+/* 길 높이를 0 으로 잡고 그 위아래로 쌓는다. 먼 들판은 느리게, 돌담길은 버스 빠르기로 */
+.sp-go{position:absolute;left:0;right:0;top:calc(100% - 325px);--s:165px}
+.sp-far,.sp-near{position:absolute;left:0;width:calc(100% + 355.35px);background-size:355.35px auto;background-repeat:repeat-x}
+.sp-far{top:-263px;height:245px;background-image:url(jeju/art/sp_far.webp?v=20261226);animation:sp-roll 16.53s linear infinite}
+.sp-near{top:-60px;height:385px;background-image:url(jeju/art/sp_near.webp?v=20261226);animation:sp-roll 2.606s linear infinite}
+.sp-run{position:absolute;left:50%;top:9px}
+.sp-run > i{position:absolute;left:-54px;bottom:0;width:108px;height:72px;animation:sp-go 7.7s linear infinite;animation-delay:calc(var(--i)*-1.1s)}
+.sp-run > i::before{content:"";position:absolute;inset:0;background:url(data:image/webp;base64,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) calc(var(--h)*50%) 100%/300% auto no-repeat;transform-origin:50% 100%;animation:sp-up 7.7s linear infinite;animation-delay:inherit}
+.sp-run > i::after{content:"";position:absolute;left:27px;bottom:63px;width:54px;height:54px;box-sizing:border-box;border:2.5px solid #fffdf8;border-radius:27%;background:url(data:image/webp;base64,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) calc(var(--i)*100%/6) 0/700% 100%;background-origin:border-box;box-shadow:0 4px 9px #1f2a1a66;transform-origin:50% 130%;animation:sp-app 7.7s linear infinite;animation-delay:inherit}
+.sp-bus{position:absolute;left:50%;top:-53px;width:150px;margin-left:-88px;transition:transform .5s cubic-bezier(.5,0,.9,.5)}
+.sp-bus::after{content:"";position:absolute;left:5%;right:2%;bottom:-4px;height:11px;border-radius:50%;background:radial-gradient(closest-side,#4a341faa,#4a341f00);z-index:-1}
+.sp-bus img{display:block;width:100%;animation:sp-bob .45s ease-in-out infinite alternate}
+.sp-bus u{position:absolute;top:73.5%;width:15.5%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#b9a37e 0 13%,#efe4cc 14% 54%,#4a423b 56% 84%,#38322d 86%);animation:sp-spin .5s linear infinite}
+.sp-bus u::before{content:"";position:absolute;inset:24%;border-radius:50%;background:repeating-conic-gradient(#b9a37e 0 20deg,#0000 0 72deg)}
+/* 바퀴가 길을 차며 일으키는 흙먼지 */
+.sp-bus s{position:absolute;left:2%;bottom:0;width:22px;height:22px;border-radius:50%;background:radial-gradient(closest-side,#f6e3bfcc,#f6e3bf00);animation:sp-dust .9s ease-out infinite;animation-delay:var(--d)}
+#splash.out .sp-bus{transform:translateX(110vw)}
+@keyframes sp-roll{to{transform:translateX(-355.35px)}}@keyframes sp-spin{to{transform:rotate(1turn)}}
+@keyframes sp-dust{from{transform:translate(0,0) scale(.3);opacity:1}to{transform:translate(-62px,-13px) scale(1.7);opacity:0}}
+@keyframes sp-bob{from{transform:translateY(1px)}to{transform:translateY(-2px) rotate(-.5deg)}}
+@keyframes sp-go{from{transform:translateX(var(--s))}to{transform:translateX(calc(var(--s) - 1050px))}}
+@keyframes sp-up{0%{transform:scale(.6,0)}3.5%{transform:scale(.94,1.12)}5.5%{transform:scale(1.03,.96)}7%,100%{transform:none}}
+@keyframes sp-app{0%,3.5%{transform:translateY(30px) scale(0)}7.5%{transform:translateY(-9px) scale(1.12)}10%{transform:translateY(2px) scale(.97)}12%,20%{transform:none}23%{transform:translateY(-7px)}26%,100%{transform:none}}
+#splash .btn{margin-top:6px}
+@media (min-width:900px){.sp-say{top:13%}.sp-say b{font-size:46px}.sp-go{--s:430px;right:auto;width:calc(100%/1.45);transform:scale(1.45);transform-origin:0 0;top:calc(100% - 400px)}#splash{background:linear-gradient(#6eaaf1,#8abeef 45%,#cfe2ea 54%,#2e3722 54%)}}
+@media (prefers-reduced-motion:reduce){#splash *,#splash *::before,#splash *::after{animation:none!important}.sp-run > i{transform:translateX(calc(var(--i)*170px - 510px))}}
 
 /* 시트: 휴대폰은 아래에서, 넓은 화면은 오른쪽 칸에서 */
-.scrim{position:fixed;inset:0;z-index:100;background:#2b1c38;opacity:0;transition:opacity .22s}
+.scrim{position:absolute;left:0;right:0;top:0;height:calc(var(--vh) + var(--bleed));z-index:100;background:#2b1c38;opacity:0;transition:opacity .22s}
 .scrim.on{opacity:.42}
 .sheet-wrap{position:relative;z-index:100}   /* 창 위에 창이 뜨면 아래 창도 어두워지게 */
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:101;max-height:calc(100dvh - var(--st) - 28px);display:flex;flex-direction:column;background:#fff8ea;border-radius:28px 28px 0 0;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.85,.2,1)}
@@ -225,7 +285,7 @@ body:not(.shell) #map{display:none}
 .sheet-head{display:flex;align-items:center;gap:12px;padding:16px 14px 6px var(--gl)}
 .sheet-head h2{flex:1;font:400 25px/1.25 var(--head);-webkit-text-stroke:.034em currentColor;letter-spacing:-.045em}
 .sheet-head .icon-btn{margin-left:auto;background:#f1e2c9}
-.sheet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px var(--gr) calc(28px + var(--sb)) var(--gl)}
+.sheet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px var(--gr) calc(28px + var(--sb) + var(--kb,0px)) var(--gl)}
 .sheet-foot{display:flex;gap:8px;padding:12px var(--gr) calc(14px + var(--sb)) var(--gl);border-top:1.5px solid var(--line)}
 .sheet-foot .btn{flex:1}
 .toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 10px);z-index:200;display:grid;justify-items:center;gap:8px;width:min(420px,calc(100vw - 32px));pointer-events:none}
@@ -241,11 +301,28 @@ body:not(.shell) #map{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{min-height:44px;background:var(--sand);border-radius:22px;padding:0 15px;font-weight:650;font-size:15px}
 .find .sec{margin-top:26px}
+.chips.one{flex-wrap:nowrap;overflow:hidden;-webkit-mask:linear-gradient(90deg,#000 88%,#0000);mask:linear-gradient(90deg,#000 88%,#0000)}.chips.one button{flex:none}
+.route{display:grid;gap:8px;margin:18px 0 20px}
+.band{position:relative;display:flex;align-items:center;width:100%;height:78px;border-radius:20px;overflow:hidden;isolation:isolate;text-align:left;transition:height .38s cubic-bezier(.2,.8,.25,1)}
+.band > i{position:absolute;inset:0;z-index:-2;background-size:100% auto;background-position:50% var(--y);transition:transform .7s cubic-bezier(.2,.8,.25,1);transform-origin:70% 60%}
+.band::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fff6e6f5 14%,#fff6e6c0 34%,#fff6e600 62%)}
+.bn{padding-left:18px;transition:transform .38s cubic-bezier(.2,.8,.25,1)}.bn b{display:block;font-size:30px;line-height:1.1}.bn small{font-size:14px;font-weight:650}
+.mini{margin-left:auto;display:flex;padding-right:14px;transition:opacity .2s,transform .38s}.mini .ico{margin-left:-11px;box-shadow:0 0 0 2px #fff8ea,0 3px 7px #2b1c3850;transition:margin .3s cubic-bezier(.2,.8,.25,1)}
+.band:hover > i{transform:scale(1.09)}.band:hover .mini .ico{margin-left:5px}.band:hover .bn{transform:translateX(5px)}
+.car{position:absolute;left:0;bottom:0;height:50px;transform:translateX(-90px);filter:drop-shadow(0 2px 3px #2b1c3855)}
+.stop.on .band{height:140px}.stop.on .band > i{transform:scale(1.04)}.stop.on .mini{opacity:0;transform:translateY(30px)}
+.stop.on .car{transform:translateX(296px);transition:transform 1s cubic-bezier(.16,.84,.3,1) .1s}
+.stop.bye .car{transform:translateX(480px);transition:transform .5s cubic-bezier(.5,0,.9,.6)}
+.drop{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .38s cubic-bezier(.2,.8,.25,1),visibility 0s .38s}.drop > ul{min-height:0;overflow:hidden;margin:0 -10px}
+.stop.on .drop{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.route .row{border:0;padding:8px 10px;border-radius:16px;transition:background .15s}.stop.on .row{animation:rowin .36s cubic-bezier(.2,.8,.25,1) calc(.08s + var(--i)*.045s) backwards}
+.route .go{background:none}.route .row:hover,.route .row:focus-within{background:var(--sand)}.route .row:hover .go,.route .row:focus-within .go{background:var(--sun)}
+@keyframes rowin{from{opacity:0;transform:translateY(-10px)}}
 .askai{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:76px;border-top:1.5px solid var(--line);margin-top:4px;padding:10px 0}
-.askai img{height:58px}.askai b{display:block;font-size:16.5px}.askai small{font-size:14px;color:var(--soft)}
+.askai b{display:block;font-size:16.5px}.askai small{font-size:14px;color:var(--soft)}
 /* 앱 설명 */
 .dt-head{display:flex;gap:15px;align-items:center;padding-right:52px}
-.sheet-head:has(.sr-only){position:absolute;inset:0 0 auto auto;z-index:2;padding:14px}.sheet-head:has(.sr-only) + .sheet-body{padding-top:26px}   /* 제목이 숨은 창(앱 설명)은 닫기 단추만 띄움 */
+.sheet-head:has(.sr-only){position:absolute;inset:0 0 auto auto;z-index:2;padding:14px}.sheet-head:has(.sr-only) + .sheet-body{padding-top:26px;border-radius:inherit}   /* 제목이 숨은 창(앱 설명)은 닫기 단추만 띄움 */
 .dt-head h3{font:400 28px/1.18 var(--head);-webkit-text-stroke:.034em currentColor;letter-spacing:-.045em}
 .dt-head p{font-size:14.5px;color:var(--soft);font-weight:650}
 .dt-acts{display:flex;gap:8px;margin-top:18px}.dt-acts > *{flex:1;min-height:52px;font-size:16px;border-radius:26px;padding:0 10px}
@@ -279,17 +356,17 @@ body:not(.shell) #map{display:none}
 .rv-text{margin-top:5px;white-space:pre-wrap}
 .rv .btn-text{color:var(--soft);font-size:14.5px;margin-left:-6px}
 /* 로그인·기다림: 위는 섬 그림, 아래는 종이 */
-.gate{min-height:100%;display:flex;flex-direction:column}
-.gate-art{position:relative;height:max(40dvh,250px);flex:none;overflow:hidden}
+.gate{min-height:100%;padding-bottom:calc(var(--bleed) + var(--kb,0px));display:flex;flex-direction:column}
+.gate-art{position:relative;height:calc(max(40dvh,250px) + var(--st)*.6);flex:none;overflow:hidden}
 /* 로그인 화면의 섬: 그림 위 자리(%)에 앱 타일과 초가집을 세워 '앱이 사는 동네'로 보이게 */
-.isle{--y:15.5%;position:absolute;left:0;top:var(--y);width:100%;aspect-ratio:1024/2300;transform:translateY(calc(var(--y)*-1));background:url(jeju/art/j_home.webp?v=20261225) center/100% 100%}
-.gate-art::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(to top,var(--cream) 1%,#fff6e600 20%)}
+.isle{--y:15.5%;position:absolute;left:0;top:calc(var(--y) + var(--st)*.6);width:100%;aspect-ratio:1024/2300;transform:translateY(calc(var(--y)*-1));background:url(jeju/art/j_home.webp?v=20261226) center/100% 100%,url(jeju/art/j_home_s.webp?v=20261226) center/100% 100%}
+.gate-art::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(rgb(170 204 214),rgb(170 204 214/0) calc(var(--bleed)*.55)),linear-gradient(to top,var(--cream) 1%,#fff6e600 20%)}
 .town{--s:clamp(50px,13.4vw,60px);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)*-.5) 0 0 calc(var(--s)*-.5);z-index:2}
-.town b{position:absolute;inset:0;z-index:1;border-radius:27%;border:calc(var(--s)*.055) solid #fffdf8;background:url(jeju/art/tiles.webp?v=20261225) calc(var(--i)*100%/6) 0/700% 100%;box-shadow:0 5px 10px #1f2a1a66;animation:land .45s cubic-bezier(.2,1.5,.45,1) calc(.45s + var(--i)*.09s) backwards}
+.town b{position:absolute;inset:0;z-index:1;border-radius:27%;border:calc(var(--s)*.055) solid #fffdf8;background:url(jeju/art/tiles.webp?v=20261226) calc(var(--i)*100%/6) 0/700% 100%;box-shadow:0 5px 10px #1f2a1a66;animation:land .45s cubic-bezier(.2,1.5,.45,1) calc(.45s + var(--i)*.09s) backwards}
 .town img{position:absolute;height:calc(var(--s)*.36);bottom:calc(var(--s)*-.06);animation:rise .35s cubic-bezier(.2,1.4,.5,1) calc(.65s + var(--i)*.09s) backwards;transform-origin:50% 100%}
 .town img:nth-of-type(1){right:80%}.town img:nth-of-type(2){left:80%}.town img:nth-of-type(3){right:96%;bottom:22%}
 .town small{position:absolute;top:100%;left:50%;transform:translateX(-50%);z-index:2;margin-top:1px;font-size:calc(var(--s)*.25);font-weight:750;line-height:1.3;color:var(--ink);white-space:nowrap;font-style:normal;text-shadow:0 0 3px #fff8ea,0 0 3px #fff8ea,0 0 3px #fff8ea,0 0 2px #fff8ea,0 0 2px #fff8ea,0 0 2px #fff8ea,0 0 1px #fff8ea;animation:rise .35s ease-out calc(.7s + var(--i)*.09s) backwards}
-.gate .gate-ship{height:28px;bottom:auto;top:9%;z-index:1}
+.gate .gate-ship{height:28px;bottom:auto;top:calc(9% + var(--st)*.6);z-index:1}
 @keyframes land{from{opacity:0;transform:translateY(-46px) scale(.7)}}
 @keyframes rise{from{opacity:0;transform:scale(.2)}}
 .gate-art::after{content:"";position:absolute;inset:-10%;background:radial-gradient(closest-side at 22% 40%,#fff6e6 40%,#fff6e600),radial-gradient(closest-side at 78% 56%,#fff6e6 44%,#fff6e600),radial-gradient(closest-side at 50% 20%,#fff6e6 30%,#fff6e600);animation:clear .9s .1s ease-in forwards}
@@ -301,16 +378,17 @@ body:not(.shell) #map{display:none}
 .gate h1{font-size:34px;line-height:1.15}
 .gate-in > p{color:var(--soft);margin-top:8px}
 .gate form{margin-top:20px}.gate form .btn-block{margin-top:20px;min-height:54px;font-size:17px;border-radius:27px}
-@media (max-height:720px) and (max-width:899px){.gate-art::before{background:linear-gradient(to top,var(--cream) 0,#fff6e600 9%)}}
+@media (max-height:720px) and (max-width:899px){.gate-art::before{background:linear-gradient(rgb(170 204 214),rgb(170 204 214/0) calc(var(--bleed)*.55)),linear-gradient(to top,var(--cream) 0,#fff6e600 9%)}}
 .gate-links{display:flex;justify-content:space-between;margin-top:12px}
 .gate-links .btn-text,.gate-in > .btn-text{margin:0 -6px}
 /* 관리 */
 .todo{padding-top:4px}
+.me-pet{display:flex;align-items:center;gap:16px}.me-pet b{display:block;font-size:16.5px;color:var(--ink)}
 .trow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1.5px solid var(--line);flex-wrap:wrap}
 .trow > div:nth-of-type(1){flex:1 1 180px;min-width:0}.trow b{font-weight:750;font-size:16.5px;line-height:1.35;display:block}.trow small{font-size:14px;color:var(--soft);display:block;overflow-wrap:anywhere}
 .trow .btns{display:flex;gap:8px;flex:none}
 .todo .trow .btns{flex:1 0 100%}   /* 할 일 단추는 글 길이와 상관없이 늘 같은 자리 */
-.done{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1.5px solid var(--line);font-weight:650}.done img{height:46px}
+.done{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1.5px solid var(--line);font-weight:650}
 .add textarea{min-height:54px;height:54px;padding:14px 18px;border-radius:27px;resize:none;overflow:hidden;font-size:16.5px;line-height:24px}
 .add .btn{margin-top:10px}
 .add form:has(textarea:placeholder-shown) .btn{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}   /* 주소를 넣으면 그때 노랗게 */
@@ -348,6 +426,7 @@ details.fold ol{list-style:decimal;padding-left:1.4em;color:var(--soft);display:
 .lede{color:var(--soft);margin-bottom:10px}
 .confirm-text{color:var(--soft)}
 /* AI 도우미 */
+.keeper{position:sticky;top:0;z-index:2;display:flex;align-items:flex-end;gap:14px;margin:0 -20px;padding:12px 26px 0;background:linear-gradient(var(--cream) 86%,#fff6e600);font-weight:650}.keeper p{padding-bottom:14px}
 .chat-log{display:grid;gap:11px;padding:8px 0 14px}
 .msg{max-width:88%;padding:12px 16px;border-radius:20px;white-space:pre-wrap}
 .msg-bot{justify-self:start;background:var(--sand);border-bottom-left-radius:5px}
@@ -358,48 +437,54 @@ details.fold ol{list-style:decimal;padding-left:1.4em;color:var(--soft);display:
 
 /* ════════════════ 7. 넓은 화면 (PC): 왼쪽 지도, 오른쪽 목록 ════════════════ */
 @media (min-width:900px){
-  body.shell #map{right:var(--panel)}
+  #root{position:fixed;bottom:0;height:auto}
   body.shell #root,body.shell.on-map #root{display:block;left:auto;width:var(--panel);box-shadow:-1px 0 0 var(--line)}
   .shell .bar{display:flex}
   #top,#ask,#dock h2,#quick,.strip .pill{display:none!important}
   #hello{padding-top:18px;font-size:38px;text-align:center}
   .strip{height:150px;justify-content:flex-end}
   .sheet,.sheet.tall{left:auto;top:0;width:var(--panel);height:auto;max-height:none;border-radius:0;transform:translateX(100%)}
-  .scrim.on{opacity:.2}
+  .scrim{position:fixed}.scrim.on{opacity:.2}
   .toasts{left:calc((100vw - var(--panel))/2);top:18px}
   body:not(.shell) .toasts{left:50%}
-  /* 글 뒤 바탕은 옆선이 보이지 않게 양옆으로 번지며 사라짐 */
+  /* 그림이 칸 끝까지 닿는다. 앱 목록은 오른쪽에 있으니 지도에는 동네 이름만 */
+  #map{position:fixed;right:var(--panel);bottom:0;height:auto}#stage::before{display:none}
   .zinfo,.info{background:none}
-  .zinfo::before,.info::before{content:"";position:absolute;inset:0 -150px;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}
-  .zinfo::before{background:linear-gradient(to top,#fff3e0 0,#fff3e0e6 62%,#fff3e0b8 80%,#fff3e000)}
-  .info::before{inset:0 -60px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);background:linear-gradient(to top,var(--bg) 0,color-mix(in srgb,var(--bg) 88%,transparent) 42%,color-mix(in srgb,var(--bg) 50%,transparent) 70%,transparent)}
+  .zinfo::before,.info::before{content:"";position:absolute;inset:0 -100vw;z-index:-1}
+  .zinfo{text-align:center;padding-bottom:30px}.zinfo .row,.zinfo .end{display:none}.zinfo p{margin:0}
+  .zinfo::before{background:linear-gradient(to top,#fff3e0 0,#fff3e0b0 55%,#fff3e000)}
+  .info::before{background:linear-gradient(to top,var(--bg) 0,color-mix(in srgb,var(--bg) 88%,transparent) 42%,color-mix(in srgb,var(--bg) 50%,transparent) 70%,transparent)}
   .gate{flex-direction:row}.gate-art{height:auto;flex:1.2}.gate-art::before{background:linear-gradient(to left,var(--cream) 0,#fff6e600 13%)}.isle{--y:16%}.gate .gate-ship{height:48px;top:9%}.town{--s:clamp(64px,6vw,92px)}
   .gate-in{flex:none;width:480px;max-width:none;align-self:center;padding:40px 60px 40px 20px;margin:0}
   .gate h1{font-size:42px}
 }
 /* 키가 작은 휴대폰 */
 @media (max-height:720px){
-  #hello{font-size:25px;margin-top:2px}#dock h2{margin:10px 0 5px}#quick .ico{--sz:46px!important}#key{margin-bottom:15px}#ask{height:48px}#ask img{height:58px}
+  #hello{font-size:25px;margin-top:2px}#dock h2{margin:10px 0 5px}#quick .ico{--sz:46px!important}#key{margin-bottom:15px}#ask{height:48px}#ask .lamp{--h:57px!important}
   .zinfo h2{font-size:32px}.zinfo p{font-size:15.5px;margin-bottom:5px}.zinfo .row{padding:5px 0}.info{padding-bottom:calc(14px + var(--sb))}.info h2{font-size:28px}.info p{margin-bottom:10px}.zone span{font-size:27px}
 }
 @media (max-height:720px) and (max-width:899px){   /* 주소창 때문에 세로가 짧을 때: 제목과 안내 줄을 접고 섬에 자리를 내줌 */
   #hello{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}#key{display:none}
 }
-@media (max-height:600px) and (max-width:899px){.mk .ico{--sz:34px!important}.mk span{font-size:12px}.zone em{display:none}}
+@media (max-height:600px) and (max-width:899px){.mk .ico{--sz:34px!important}.mk span{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-#map,#splash{background-image:url(data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAABwBgCdASoUAC0APs1Qo0unpKMhtVgIAPAZiWwAtukMNAAHgTsdps0IMoH5IIg9sFymVDgLyC7ZDLAKCgAA/vN+WhOQUOA0EBtA1h8qzKBq2jH4OVgn96hS4g3cJTEVGNrkGmn0ZQAg9ovf8s0xSZ3AAUE0HNewWBlhy7xKhqlKKJt7lW9ngbOjRMG03OgqFynd4AMY0z80SR6cmcNYx842+4nD7bo1ZJ5LjcmGVErNOESFzQjWKsOrQPrwfNJLl4TvInlmSnLYBrRzSbmMHw/f5U3qhCBUtLCvNV1P6L/AIvkr6cijMswAQK3z/S0e+BtM/c6nvkAAAA==)}   /* 그림이 오기 전에 깔리는 아주 작은 그림 */
+#map{background-image:url(data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAABwBgCdASoUAC0APs1Qo0unpKMhtVgIAPAZiWwAtukMNAAHgTsdps0IMoH5IIg9sFymVDgLyC7ZDLAKCgAA/vN+WhOQUOA0EBtA1h8qzKBq2jH4OVgn96hS4g3cJTEVGNrkGmn0ZQAg9ovf8s0xSZ3AAUE0HNewWBlhy7xKhqlKKJt7lW9ngbOjRMG03OgqFynd4AMY0z80SR6cmcNYx842+4nD7bo1ZJ5LjcmGVErNOESFzQjWKsOrQPrwfNJLl4TvInlmSnLYBrRzSbmMHw/f5U3qhCBUtLCvNV1P6L/AIvkr6cijMswAQK3z/S0e+BtM/c6nvkAAAA==)}   /* 그림이 오기 전에 깔리는 아주 작은 그림 */
 </style>
 </head>
 <body>
 <!-- 시작 화면 -->
 <div id="splash" role="status">
-  <p>구름을 걷는 중</p>
+  <div class="sp-go"><div class="sp-far"></div><div class="sp-near"></div>
+  <div class="sp-run" aria-hidden="true"><i style="--i:0;--h:0"></i><i style="--i:1;--h:2"></i><i style="--i:2;--h:1"></i><i style="--i:3;--h:0"></i><i style="--i:4;--h:2"></i><i style="--i:5;--h:1"></i><i style="--i:6;--h:2"></i></div>
+  <div class="sp-bus" aria-hidden="true"><s style="--d:0s"></s><s style="--d:-.3s"></s><s style="--d:-.6s"></s><img src="data:image/webp;base64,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" alt=""><u style="left:14.9%"></u><u style="left:69.5%"></u></div></div>
+  <div class="sp-say"><b>앱동네로 놀러 가는 중</b><p id="sp-step"></p></div>
 </div>
 <script>
   // 시작이 10초 넘게 걸리면 안내 + '다시 시도' 버튼 (앱 파일을 받는 중에도 보이도록 일반 스크립트로 둠)
   setTimeout(function () {
     var s = document.getElementById("splash"); if (!s || s.classList.contains("out")) return;
-    s.insertAdjacentHTML("beforeend", '<p class="splash-slow">연결이 느려요. 와이파이나 데이터 연결을 확인하고 다시 시도해 주세요.</p><button type="button" class="btn btn-line" onclick="location.reload()">다시 시도</button>');
+    s.classList.add("slow"); document.getElementById("sp-step").textContent = "연결이 느려요. 와이파이나 데이터 연결을 확인하고 다시 시도해 주세요.";
+    s.querySelector(".sp-say").insertAdjacentHTML("beforeend", '<button type="button" class="btn btn-line" onclick="location.reload()">다시 시도</button>');
   }, 10000);
 </script>
 <div id="map" hidden></div>
@@ -475,8 +560,8 @@ const FIREBASE_CONFIG = {
 const ADMIN_EMAILS = ["aznail@hanmail.net"];
 // AI(Gemini) 키는 코드에 넣지 않습니다. 관리 → 설정에서 입력하면 Firestore(config/ai)에 저장됩니다.
 const AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"]; // 앞 모델이 없어지면 다음 모델로
-const ASSET_V   = "20261225";  // 그림이나 지도를 고치면 이 값과 맨 위 주소의 ?v= 를 함께 바꿔요. 일러스트 파일을 고치면 이 값을 바꿔 휴대폰 캐시를 새로 받게 합니다
-const APP_VERSION = "12.25-2"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
+const ASSET_V   = "20261226";  // 그림이나 지도를 고치면 이 값과 맨 위 주소의 ?v= 를 함께 바꿔요. 일러스트 파일을 고치면 이 값을 바꿔 휴대폰 캐시를 새로 받게 합니다
+const APP_VERSION = "12.26-1"; // 내 정보 맨 아래에 보이는 버전. 고칠 때마다 올리면 새 화면이 떴는지 바로 알 수 있어요
 const NEW_DAYS  = 14;          // 며칠 안에 등록한 앱에 '새로 옴' 표시
 const REMEMBER_KEY = "ks_saved_email";
 const RECENT_KEY   = "ks_recent_search";
@@ -526,6 +611,7 @@ const S = {
   dirty: false,                    // 시트에서 바뀐 내용이 있어 목록을 다시 그려야 하는지
 };
 let UNSUB_USER = null, LAST_STATUS = null, SIGNING_UP = false;
+let FORM_PIN = false, FORM_AUTO = "";   // 직접 고른 아이콘을 계속 쓸지, 앱에서 가져와 둔 아이콘
 let FORM_ICON = "";                // 앱 폼에서 고른 아이콘 (이모지 / 이미지 주소 / 올린 이미지)
 let FORM_DRAFT = null;             // 앱 폼에서 AI가 써 둔 소개 초안 { name, description, features }
 let FORM_SHOTS = [], FORM_SHOTS_DIRTY = false;   // 관리자가 직접 올린 가이드 사진
@@ -545,7 +631,9 @@ function safeUrl(u) {
   try { const x = new URL(u); return (x.protocol === "http:" || x.protocol === "https:") ? u : "#"; }
   catch { return "#"; }
 }
-const initial = n => (String(n || "?").trim()[0] || "?").toUpperCase();
+const PETS = ["동박새", "팔색조", "조랑말", "노루", "남방큰돌고래", "문어", "바다거북", "옥돔", "해마"];
+const petNo = u => Number.isInteger(u?.pet) ? u.pet % 9 : [...String(u?.uid || "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % 9;
+const petHTML = (u, sz = 48) => `<span class="pet" style="--sz:${sz}px;--n:${petNo(u) % 3};--m:${petNo(u) / 3 | 0}" role="img" aria-label="${PETS[petNo(u)]}"></span>`;
 const icon = (name, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
 const illu = (name, alt) => `<img class="guide-art" src="assets/illust/${name}.svg?v=${ASSET_V}" alt="${esc(alt)}" decoding="async">`;
 const ts = t => t?.seconds ? t.seconds * 1000 : (typeof t === "number" ? t : 0);
@@ -662,7 +750,7 @@ function openSheet({ kind, title, tall = false, hideTitle = false, body, foot = 
   if (push) history.pushState({ sheet: id, lv: history.state?.lv || 0 }, "", url || location.href);
   else history.replaceState({ sheet: id, lv: history.state?.lv || 0 }, "", url || location.href);
   requestAnimationFrame(() => {
-    wrap.querySelector(".scrim").classList.add("on");
+    wrap.querySelector(".scrim").classList.add("on"); edge();
     wrap.querySelector(".sheet").classList.add("on");
     wrap.querySelector(".sheet").focus({ preventScroll: true });
   });
@@ -670,7 +758,7 @@ function openSheet({ kind, title, tall = false, hideTitle = false, body, foot = 
 }
 function removeSheetEl(s) {
   const sh = s.el.querySelector(".sheet"), sc = s.el.querySelector(".scrim");
-  sh?.classList.remove("on"); sc?.classList.remove("on");
+  sh?.classList.remove("on"); sc?.classList.remove("on"); edge();
   setTimeout(() => s.el.remove(), 340);
 }
 // fromPop: 사용자가 휴대폰 뒤로가기를 눌러 닫힌 경우
@@ -683,7 +771,7 @@ function closeSheet(id, { fromPop = false } = {}) {
   const back = closing[0]?.prevFocus; if (back?.isConnected) back.focus?.({ preventScroll: true });
 }
 function closeAllSheets() {
-  SHEETS.splice(0).forEach(s => s.el.remove());
+  SHEETS.splice(0).forEach(s => s.el.remove()); edge();
   MAP?.freeze(false);
 }
 const topSheet = kind => [...SHEETS].reverse().find(s => !kind || s.kind === kind);
@@ -786,6 +874,12 @@ async function loadAllReviews() {
 async function loadUsers() {
   const snap = await getDocs(collection(db, "users"));
   S.users = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  // 회원 그림이 아직 없는 사람에게, 가입한 순서대로 가장 덜 쓰인 동물을 정해 둠
+  const used = Array(9).fill(0); S.users.forEach(u => Number.isInteger(u.pet) && used[u.pet % 9]++);
+  if (isAdmin()) [...S.users].sort((a, b) => ts(a.createdAt) - ts(b.createdAt)).filter(u => !Number.isInteger(u.pet)).forEach(u => {
+    u.pet = used.indexOf(Math.min(...used)); used[u.pet]++;
+    updateDoc(doc(db, "users", u.uid), { pet: u.pet }).catch(e => console.warn("회원 그림을 저장하지 못했어요", e));
+  });
   return S.users;
 }
 // 후기를 바꾼 뒤 앱의 평균 별점·후기 수를 다시 계산
@@ -969,8 +1063,8 @@ async function recommend(msg) {
 // 앱이 있는 지역만 지도에 나옵니다. 앱을 올리면 AI가 지역을 고르고, 동네 이름은 아래에서 차례로 붙습니다(실제 마을 이름).
 const ZONES = [
   { name: "나들이", eup: "애월",   say: "밖에 나갈 때 쓰는 앱이에요.",        pool: ["봉성리", "애월리", "고내리", "하귀리", "곽지리", "납읍리", "유수암리", "소길리", "상가리", "장전리"] },
-  { name: "일",     eup: "제주시", say: "일과 공부를 돕는 앱이에요.",         pool: ["건입동", "용담동", "도두동", "이호동", "삼양동", "화북동", "아라동", "노형동", "외도동", "오라동"] },
-  { name: "살림",   eup: "구좌",   say: "돈과 휴대폰, 집안일을 챙기는 앱이에요.", pool: ["김녕리", "하도리", "월정리", "세화리", "평대리", "종달리", "한동리", "송당리", "행원리", "덕천리"] },
+  { name: "일",     eup: "제주시", say: "일과 공부, 투자를 돕는 앱이에요.",         pool: ["건입동", "용담동", "도두동", "이호동", "삼양동", "화북동", "아라동", "노형동", "외도동", "오라동"] },
+  { name: "살림",   eup: "구좌",   say: "용돈과 휴대폰, 집안일을 챙기는 앱이에요.", pool: ["김녕리", "하도리", "월정리", "세화리", "평대리", "종달리", "한동리", "송당리", "행원리", "덕천리"] },
   { name: "모임",   eup: "성산",   say: "가족, 친구와 함께 쓰는 앱이에요.",    pool: ["성산리", "고성리", "오조리", "시흥리", "온평리", "신산리", "삼달리", "수산리", "신풍리", "난산리"] },
   { name: "쉼",     eup: "서귀포", say: "듣고, 놀고, 비우는 앱이에요.",       pool: ["대포동", "하효동", "중문동", "법환동", "강정동", "보목동", "토평동", "색달동", "하예동", "서홍동"] },
 ];
@@ -982,16 +1076,16 @@ const OLD_CATS = { "업무": "일", "분석": "일", "소통": "모임", "관리
 const SCENES = [
   [/happy.?days|해피.?데이/i, "hill", "나들이", "봉성리"], [/냥이.?버스/, "road", "나들이", "애월리"],
   [/용돈/, "cave", "살림", "김녕리"], [/safeguard/i, "deep", "살림", "하도리"],
-  [/뮤직|music/i, "columns", "쉼", "대포동"], [/여백|업무관리지원/, "pool", "쉼", "하효동"],
+  [/뮤직|music/i, "columns", "쉼", "대포동"], [/여백|업무관리지원/, "pool", "일", "용담동"],   // 용담동 용연계곡
 ];
 const sceneRule = ap => SCENES.find(r => r[0].test(ap.name || ""));
 const zoneOf = ap => zoneBy(ap.category) ? ap.category : sceneRule(ap)?.[2] || OLD_CATS[ap.category] || "쉼";
 // AI가 아직 못 골랐을 때 주소와 이름의 낱말로 지역을 짐작
 const ZONE_HINTS = [
   ["나들이", /여행|버스|지도|날씨|캠핑|맛집|제주|축제|달력|일정|travel|trip|bus|map|weather|calendar|days/i],
-  ["살림", /용돈|가계|돈|주식|투자|장보기|요리|레시피|보호|안전|건강|육아|청소|money|stock|rich|health|safe|budget|recipe/i],
+  ["살림", /용돈|가계|장보기|요리|레시피|보호|안전|건강|육아|청소|money|health|safe|budget|recipe/i],
   ["모임", /가족|친구|채팅|모임|사진|편지|chat|talk|family|friend|photo|album/i],
-  ["일", /업무|회의|문서|공부|학습|영어|보고|분석|work|study|note|doc|learn|report|english/i],
+  ["일", /업무|회의|문서|주식|투자|증권|공부|학습|영어|보고|분석|stock|rich|work|study|note|doc|learn|report|english/i],
 ];
 const guessZone = s => ZONE_HINTS.find(([, re]) => re.test(s))?.[0] || "쉼";
 
@@ -1032,12 +1126,13 @@ const wantOf = ap => cutW(String(ap.want || ap.features?.[0] || ""), 12);
 const guessy = ap => (ap.needsLogin || ap.guideStatus === "login") && !ap.aiMemo && !origDesc(ap);
 const slipsOf = ap => guessy(ap) ? [] : (ap.features || []).map(f => String(f).trim()).filter(f => f && [...f].length <= 11).slice(0, 3);
 function iconSrcs(ap) {
+  if (ap.autoIcon && !ap.iconPin) return [ap.autoIcon];                  // 자동 실행이 앱에서 가져와 둔 아이콘 (scripts/icons.mjs)
   const ci = ap.customIcon || "";
   if (/^(https?:|data:image\/)/i.test(ci)) return [ci];
   if (ci || !ap.url) return [];
   try {
-    const o = new URL(ap.url).origin;
-    return [`${o}/apple-touch-icon.png`, `${o}/favicon.svg`, `${o}/favicon.png`, `${o}/favicon.ico`,
+    const o = new URL(ap.url).origin, near = new URL("apple-touch-icon.png", ap.url).href;
+    return [...new Set([near, `${o}/apple-touch-icon.png`]), `${o}/favicon.svg`, `${o}/favicon.png`, `${o}/favicon.ico`,
       `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(o)}&size=256`];
   } catch { return []; }
 }
@@ -1075,12 +1170,19 @@ function syncMap() {
 /* ╔══════════════════════════════════════════════════════════╗
    ║  10. 공통 조각 (아이콘, 별, 빈 화면)                       ║
    ╚══════════════════════════════════════════════════════════╝ */
-// 앱 아이콘: 직접 지정(이모지/그림) → 앱 주소에서 자동으로 찾기 → 이름 첫 글자
+// 앱 아이콘: 앱에서 가져온 것 → 없으면 그 지역의 물건 그림 (같은 지역에서는 두 가지를 번갈아)
+const THINGS = { 나들이: [0, "#cfe3e0"], 일: [2, "#e9ddc6"], 살림: [4, "#e3e6c4"], 모임: [6, "#f6e2a8"], 쉼: [8, "#f3d2bf"] };
+function thingOf(ap) {
+  const z = zoneOf(ap), [n, c] = THINGS[z] || THINGS.일;
+  const i = S.apps.filter(a => zoneOf(a) === z).sort((a, b) => ts(a.createdAt) - ts(b.createdAt)).findIndex(a => a.id === ap.id);
+  return [n + Math.max(0, i) % 2, c];
+}
 function appIco(ap, sz = 46) {
-  const ci = ap.customIcon || "", emoji = ci && !/^(https?:|data:image\/)/i.test(ci), src = iconSrcs(ap);
-  return `<span class="ico" style="--sz:${sz}px"><i class="${emoji ? "e" : ""}" aria-hidden="true">${esc(emoji ? ci : [...nickOf(ap)][0] || "앱")}</i>${src.length
+  const src = iconSrcs(ap), ci = src.length ? "" : ap.customIcon || "", emoji = ap.iconPin && ci && !/^(https?:|data:image\/)/i.test(ci), [n, c] = thingOf(ap);
+  return `<span class="ico" style="--sz:${sz}px"><i ${emoji ? 'class="e"' : `style="--n:${n % 5};--m:${n / 5 | 0};--c:${c}"`} aria-hidden="true">${emoji ? esc(ci) : ""}</i>${src.length
     ? `<img src="${esc(src[0])}" alt="" referrerpolicy="no-referrer" data-srcs="${esc(JSON.stringify(src.slice(1)))}" onerror="App.icoNext(this)" onload="App.icoCheck(this)">` : ""}</span>`;
 }
+const lamp = (h, cls = "") => `<span class="lamp ${cls}" style="--h:${h}px" aria-hidden="true"><img src="jeju/art/light.webp?v=${ASSET_V}" alt=""></span>`;
 const starsRow = v => `<span class="stars" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<svg class="ic ${i <= Math.round(v || 0) ? "on" : ""}"><use href="#i-star"/></svg>`).join("")}</span>`;
 const skelRows = n => `<div aria-hidden="true">${`<div class="row"><span class="skel" style="width:46px;height:46px;border-radius:13px"></span><span style="flex:1;display:grid;gap:8px"><span class="skel" style="width:46%;height:15px"></span><span class="skel" style="width:70%;height:12px"></span></span></div>`.repeat(n)}</div>`;
 function emptyHTML(kind) {
@@ -1095,14 +1197,17 @@ function emptyHTML(kind) {
    ║  11. 로그인 · 승인 대기 · 입장 불가                       ║
    ╚══════════════════════════════════════════════════════════╝ */
 const root = $("#root");
-function hideSplash() { const s = $("#splash"); if (!s || s.classList.contains("out")) return; s.classList.add("out"); setTimeout(() => s.remove(), 450); }
+function hideSplash() {
+  if (S.shell) MAP?.enter();
+  const s = $("#splash"); if (!s || s.classList.contains("out")) return; s.classList.add("out"); setTimeout(() => { s.remove(); edge(); }, 450); setTimeout(launchPic, 2500);
+}
 // 로그인 화면의 앱 동네: [하는 일, 가로 %, 세로 %, 집 수], 그림은 jeju/art/tiles.webp 의 순서. 실제 앱 이름은 로그인 전에 보이지 않게 그림만 씁니다
 const TOWN = [["버스", 30, 20, 3], ["용돈", 69.5, 20.2, 2], ["일정", 15.5, 26.6, 3], ["안전", 83, 26.8, 1], ["할 일", 50, 29.4, 3], ["음악", 29, 34.2, 2], ["놀이", 71, 34, 2]];
 const townHTML = () => TOWN.map(([t, x, y, n], i) => `<i class="town" style="left:${x}%;top:${y}%;--i:${i}"><b></b><small>${t}</small>${[1, 2, 3].slice(0, n).map(h => `<img src="jeju/art/house${(h + i) % 3 + 1}.webp?v=${ASSET_V}" alt="">`).join("")}</i>`).join("");
 const gate = inner => `<main class="gate"><div class="gate-art" aria-hidden="true"><div class="isle">${townHTML()}</div><img class="gate-ship" src="jeju/art/ferry.webp?v=${ASSET_V}" alt=""></div><section class="gate-in">${inner}</section></main>`;
 const BRAND = `<p class="brand"><img src="jeju/art/mark.webp?v=${ASSET_V}" alt="">KS 앱스토어</p>`;
 const showGate = inner => { const g = root.querySelector(".gate-in"); if (g) g.innerHTML = inner; else root.innerHTML = gate(inner); };
-function leaveShell() { S.shell = false; document.body.classList.remove("shell", "on-map"); MAP?.show(false); }
+function leaveShell() { S.shell = false; document.body.classList.remove("shell", "on-map"); MAP?.show(false); edge(); }
 
 function renderLogin() {
   leaveShell();
@@ -1141,7 +1246,8 @@ function renderStatus(type) {
    ╚══════════════════════════════════════════════════════════╝ */
 const WIDE = matchMedia("(min-width:900px)");
 const canMap = () => !!MAP;                       // 지도 파일을 못 받았으면 목록으로 대신
-const strip = (title, art, y = "24%") => `<header class="strip" style="--art:url(jeju/art/${art}.webp?v=${ASSET_V});--y:${y}"><a class="pill" href="#/">${icon("i-chev", "flip")}지도</a><h1 class="t">${title}</h1></header>`;
+const STRIP = { r_south: [226, 217, 228], r_west: [224, 224, 228] };   // 그림 맨 위 색
+const strip = (title, art) => `<header class="strip" style="--art:url(jeju/art/${art}.webp?v=${ASSET_V});--sky:rgb(${STRIP[art]})"><a class="pill" href="#/">${icon("i-chev", "flip")}지도</a><h1 class="t">${title}</h1></header>`;
 const topHTML = () => `<header id="top"><b class="t">KS 앱스토어</b>${isAdmin()
   ? `<a class="pill" href="#/admin">관리<i class="dot" data-pending hidden></i></a>`
   : `<button type="button" class="pill" onclick="App.openFind()">${icon("i-list")}목록</button>`}<a class="pill i" href="#/me" aria-label="내 정보">${icon("i-user")}</a></header>`;
@@ -1153,6 +1259,43 @@ function shellHTML() {
   <header class="bar"><b class="t">KS 앱스토어</b><nav style="display:contents" aria-label="주 메뉴">${items.map(([k, h, t]) => `<a href="${h}" data-tab="${k}">${t}${k === "admin" ? '<i class="dot" data-pending hidden></i>' : ""}</a>`).join("")}</nav></header>
   <main id="view" class="view" tabindex="-1"></main>`;
 }
+// 휴대폰 맨 위 시계 띠의 색을 지금 화면의 맨 위 색에 맞춥니다 (그림이 화면 끝까지 이어져 보이게)
+let SKY = null, edgeNow = "";
+function edge() {
+  if (document.querySelector("#splash:not(.out)")) return;                                  // 시작 화면 동안은 하늘빛 그대로
+  const paper = [255, 246, 230], top = $("#root").scrollTop < 90;
+  let c = !S.shell ? (top ? [170, 204, 214] : paper) : document.body.classList.contains("on-map") ? SKY || paper : top && S.tab === "me" ? STRIP.r_south : top && S.tab === "admin" ? STRIP.r_west : paper;
+  if (document.querySelector(".scrim.on")) c = c.map((v, i) => Math.round(v * .58 + [43, 28, 56][i] * .42));   // 창이 떠 있으면 뒤 그림과 같이 어둡게
+  c = `rgb(${c})`; if (c === edgeNow) return; edgeNow = c;
+  document.documentElement.style.background = document.body.style.background = c; $('meta[name="theme-color"]').content = c;
+}
+$("#root").addEventListener("scroll", edge, { passive: true });
+// 휴대폰 자판이 올라오면: 쓰고 있는 칸이 자판에 가려지지 않게 밀어 올리고, 내려가면 제자리로
+if (window.visualViewport) {
+  const vv = visualViewport, tall = () => Math.max(innerHeight, document.documentElement.clientHeight);
+  const fit = () => {
+    const el = document.activeElement, field = el && el.matches("input,textarea,select") && !WIDE.matches, kb = field && vv.scale < 1.05 ? tall() - vv.height : 0, up = kb > 120;
+    document.documentElement.style.setProperty("--kb", up ? kb + "px" : "0px");
+    if (!up) return;
+    const box = el.closest(".sheet-body, #root"), a = el.getBoundingClientRect(), top = vv.offsetTop, low = top + vv.height;
+    if (box && (a.bottom > low - 12 || a.top < top + 8)) box.scrollBy({ top: (a.top + a.bottom) / 2 - (top + vv.height * .5), behavior: "smooth" });
+  };
+  let t = 0; const soon = ms => { clearTimeout(t); t = setTimeout(fit, ms); };
+  vv.addEventListener("resize", () => soon(60)); addEventListener("focusin", () => soon(380));
+  addEventListener("focusout", () => soon(120));
+}
+// 아이폰: '홈 화면에 추가'한 앱을 누른 순간 빈 화면 대신 보일 그림을, 사파리로 보는 동안 이 휴대폰 크기에 맞춰 그려 둡니다
+async function launchPic() {
+  if (!CSS.supports("-webkit-touch-callout", "none") || navigator.standalone || WIDE.matches || $('link[rel="apple-touch-startup-image"]')) return;
+  const load = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `jeju/art/${n}.webp?v=${ASSET_V}`; });
+  try {
+    const [far, near] = await Promise.all(["sp_far", "sp_near"].map(load)), w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height), d = devicePixelRatio || 2;
+    const c = document.createElement("canvas"); c.width = w * d; c.height = h * d; const g = c.getContext("2d"); g.scale(d, d);
+    const sky = g.createLinearGradient(0, 0, 0, h - 330); sky.addColorStop(0, "#6eaaf1"); sky.addColorStop(.62, "#8abeef"); sky.addColorStop(1, "#cfe2ea"); g.fillStyle = sky; g.fillRect(0, 0, w, h); g.fillStyle = "#2e382f"; g.fillRect(0, h - 90, w, 90);
+    for (const [im, y, t] of [[far, h - 588, 245], [near, h - 385, 385]]) for (let x = 0; x < w; x += 355.35) g.drawImage(im, x, y, 355.35, t);
+    const l = document.createElement("link"); l.rel = "apple-touch-startup-image"; l.href = c.toDataURL("image/jpeg", .82); document.head.append(l);
+  } catch (e) { console.warn("여는 그림은 건너뜁니다", e); }
+}
 // 지도는 한 번만 켜고, 사람이나 권한이 바뀌면 위쪽 단추만 바꿉니다
 let MAP_ON = false;
 function openMap() {
@@ -1163,12 +1306,14 @@ function openMap() {
   try {
     MAP.init(el, {
       zones: ZONES, esc, top: topHTML(),
-      dock: `<button type="button" id="ask" onclick="App.openFind()"><img src="jeju/art/harubang.webp?v=${ASSET_V}" alt=""><span>무엇을 하고 싶으세요?</span>${icon("i-search")}</button><h2>바로 열기</h2><div id="quick"></div>`,
+      dock: `<button type="button" id="ask" onclick="App.openFind()">${lamp(66)}<span>무엇을 하고 싶으세요?</span>${icon("i-search")}</button><h2>바로 열기</h2><div id="quick"></div>`,
       icon: (id, z) => appIco(findApp(id) || {}, z), act: (id, cls) => actHTML(findApp(id), cls),
-      more: id => openDetail(id), port: () => openPort(),
+      more: id => openDetail(id), port: () => openPort(), look: z => openStop(z),
+      tint: c => { SKY = c; $("#map").style.setProperty("--tint", `rgb(${c})`); edge(); },
       nav: l => history.pushState({ lv: l }, "", location.href),           // 한 단계 들어갈 때마다 '뒤로'로 나올 수 있게
       back: () => history.state?.lv ? history.back() : MAP.to(MAP.level() - 1),
     });
+    el.insertAdjacentHTML("beforeend", `<div id="turn">${lamp(180)}<div><h2>휴대폰을 세워 주세요</h2><p>세우면 섬이 한눈에 보여요.</p><button type="button" class="btn btn-ink" onclick="App.openFind()">앱 목록 보기</button></div></div>`);
   } catch (e) { console.warn("지도를 켜지 못해 목록으로 보여 줘요", e); MAP = null; el.hidden = true; }
 }
 const setNav = tab => document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -1195,7 +1340,7 @@ async function renderTab(tab, sub) {
   document.body.classList.toggle("on-map", mapFront); document.body.classList.toggle("no-map", !canMap());
   root.scrollTop = 0;
   document.title = { home: "KS 앱스토어", me: "내 정보 · KS 앱스토어", admin: "관리 · KS 앱스토어" }[tab] || "KS 앱스토어";
-  MAP?.show(mapFront || WIDE.matches);
+  MAP?.show(mapFront || WIDE.matches); edge();
   const hl = $("#hello"); if (hl) { hl.setAttribute("role", "heading"); hl.setAttribute("aria-level", tab === "home" ? 1 : 2); }   // 화면마다 큰 제목은 하나
   if (tab === "me") { renderMe(); if (WIDE.matches) feedMap(); return; }
   if (tab === "admin") { await renderAdmin(sub || "apps"); if (WIDE.matches) feedMap(); return; }
@@ -1207,16 +1352,17 @@ WIDE.addEventListener("change", () => { if (S.shell) { closeAllSheets(); S.rende
 // 지난번 목록으로 먼저 그리고, 새 목록이 오면 바뀐 곳만 다시 그립니다
 async function feedMap() {
   if (!S.appsLoaded && readApps()) { syncMap(); paintFind(); }
-  MAP?.start();
+  const up = Promise.resolve(MAP?.start()).catch(() => {}), open = () => up.then(hideSplash);   // 섬과 앱이 함께 준비됐을 때 시작 화면을 걷음
+  if (S.appsLoaded) open();
   await loadApps(!S.appsFresh);
-  syncMap(); paintFind();
+  syncMap(); paintFind(); await open();
 }
 async function renderHome() {
   const list = WIDE.matches || !canMap();
   if (list) { $("#view").innerHTML = findHTML(); paintFind(); }
   try { await feedMap(); }
   catch (e) {
-    console.warn(e);
+    console.warn(e); hideSplash();
     if (!S.apps.length) { mapOffline(list); if (list) $("#view").innerHTML = emptyHTML("offline"); else openSheet({ kind: "offline", title: "목록을 불러오지 못했어요", hideTitle: true, body: emptyHTML("offline") }); }
     return;
   }
@@ -1251,7 +1397,21 @@ const actHTML = (ap, cls = "go") => !ap ? "" : ap.apkUrl
   ? `<button type="button" class="${cls}" data-id="${esc(ap.id)}" onclick="App.getApk(this.dataset.id)" aria-label="${esc(ap.name)} 받기">받기</button>`
   : `<a class="${cls}" href="${esc(safeUrl(ap.url))}" target="_blank" rel="noopener" data-open="${esc(ap.id)}" aria-label="${esc(ap.name)} 열기 (새 창)">열기</a>`;
 const appRow = (ap, q = "") => `<li class="row">${appIco(ap, 46)}<button type="button" class="n" data-id="${esc(ap.id)}" onclick="App.go(this.dataset.id)"><b>${hl(nickOf(ap), q)}</b><span>${esc(VIL[ap.id] || "")}${isNew(ap) ? ", 새로 왔어요" : ""}${wantOf(ap) ? ` · ${hl(wantOf(ap), q)}` : ""}</span></button>${actHTML(ap)}</li>`;
-const askAI = q => `<button type="button" class="askai" data-q="${esc(q)}" onclick="App.askAI(this.dataset.q)"><img src="jeju/art/harubang.webp?v=${ASSET_V}" alt=""><span><b>${q ? `‘${esc(cutW(q, 12))}’ 물어보기` : "하르방에게 물어보기"}</b><small>AI가 여기 있는 앱 중에서 골라 드려요</small></span></button>`;
+const askAI = q => `<button type="button" class="askai" data-q="${esc(q)}" onclick="App.askAI(this.dataset.q)">${lamp(60)}<span><b>${q ? `‘${esc(cutW(q, 12))}’ 물어보기` : "꼬마 등대에게 물어보기"}</b><small>AI가 여기 있는 앱 중에서 골라 드려요</small></span></button>`;
+// 넓은 화면의 지역 메뉴. 띠를 누르면 펼쳐지고, 지도도 함께 그 지역으로 갑니다 [그림, 보일 높이]
+const BAND = { 나들이: ["r_west", 8], 일: ["r_north", 13], 살림: ["r_east", 10], 모임: ["r_seong", 15], 쉼: ["r_south", 16] };
+const routeHTML = L => `<div class="route" onmouseover="App.hop(event)">${L.map(([z, l]) => `<section class="stop" data-z="${z.name}">
+    <button type="button" class="band" aria-expanded="false" onclick="App.band('${z.name}')"><i style="background-image:url(jeju/art/${BAND[z.name][0]}.webp?v=${ASSET_V});--y:${BAND[z.name][1]}%"></i>
+      <span class="bn"><b class="t">${z.name}</b><small>${z.eup}, 앱 ${l.length}개</small></span><span class="mini">${l.slice(0, 4).map(a => appIco(a, 38)).join("")}</span><img class="car" src="jeju/art/bus_s.webp?v=${ASSET_V}" alt=""></button>
+    <div class="drop"><ul>${l.map((a, i) => appRow(a).replace('class="row"', `class="row" style="--i:${i}" data-hop="${esc(a.id)}"`)).join("")}</ul></div></section>`).join("")}</div>`;
+function openStop(name) {
+  const all = [...document.querySelectorAll(".stop")]; if (!all.length) return;
+  const on = all.find(s => s.dataset.z === name) || all[0], was = all.find(s => s.classList.contains("on"));
+  if (on === was) return;
+  all.forEach(s => { s.classList.toggle("on", s === on); s.querySelector(".band").setAttribute("aria-expanded", s === on); s.querySelector(".drop").inert = s !== on; });
+  if (was) { was.classList.add("bye"); setTimeout(() => was.classList.remove("bye"), 620); }
+  S.stop = on.dataset.z;
+}
 function paintFind() {
   const out = $("#find-out"); if (!out) return;
   if (!S.appsLoaded) { out.innerHTML = skelRows(5); return; }
@@ -1263,11 +1423,13 @@ function paintFind() {
       : `<p class="end" style="border:0;padding-top:22px">‘${esc(q)}’에 맞는 앱이 없어요. 다른 말로 찾거나 물어보세요.</p>`) + askAI(q);
     return;
   }
-  const wants = apps.map(a => [a.id, wantOf(a)]).filter(([, w]) => w).slice(0, 8), recent = readList(RECENT_KEY).slice(0, 4);
-  out.innerHTML = `${wants.length > 2 ? `<div class="chips">${wants.map(([id, w]) => `<button type="button" data-id="${esc(id)}" onclick="App.go(this.dataset.id)">${esc(w)}</button>`).join("")}</div>` : ""}
+  const side = WIDE.matches && S.tab === "home" && !!MAP, zoned = ZONES.map(z => [z, apps.filter(a => zoneOf(a) === z.name)]).filter(([, l]) => l.length);
+  const wants = apps.map(a => [a.id, wantOf(a)]).filter(([, w], i, l) => w && l.findIndex(x => x[1] === w) === i).slice(0, 8), recent = readList(RECENT_KEY).slice(0, 4);
+  out.innerHTML = `${wants.length > 2 ? `<div class="chips ${side ? "one" : ""}">${wants.map(([id, w]) => `<button type="button" data-id="${esc(id)}" onclick="App.go(this.dataset.id)">${esc(w)}</button>`).join("")}</div>` : ""}
     ${recent.length ? `<p class="fine" style="margin-top:14px">최근에 찾은 말 ${recent.map(w => `<button type="button" class="btn-text" data-q="${esc(w)}" onclick="App.useRecent(this.dataset.q)">${esc(w)}</button>`).join(" ")}<button type="button" class="icon-btn" style="vertical-align:middle" aria-label="최근에 찾은 말 지우기" onclick="App.clearRecent()">${icon("i-close", "ic-sm")}</button></p>` : ""}
-    ${ZONES.map(z => [z, apps.filter(a => zoneOf(a) === z.name)]).filter(([, l]) => l.length).map(([z, l]) => `<section class="sec"><h2>${z.name}<small>${z.eup}, 앱 ${l.length}개</small></h2><ul>${l.map(a => appRow(a)).join("")}</ul></section>`).join("")}
+    ${side ? routeHTML(zoned) : zoned.map(([z, l]) => `<section class="sec"><h2>${z.name}<small>${z.eup}, 앱 ${l.length}개</small></h2><ul>${l.map(a => appRow(a)).join("")}</ul></section>`).join("")}
     <p class="end">앱 ${apps.length}개가 전부예요.</p>${askAI("")}`;
+  if (side) openStop(S.stop);
 }
 function openFind() {
   if (WIDE.matches && S.tab === "home") { $("#q")?.focus(); return; }
@@ -1290,8 +1452,8 @@ function openPort() {
 /* ── 내 정보 ── */
 async function renderMe() {
   const v = $("#view"), m = S.meData || {};
-  v.innerHTML = `${strip(esc(m.displayName || "내 정보"), "r_south", "8%")}
-    <p class="fine">${esc(S.me?.email || "")}, ${isAdmin() ? "관리자" : "회원"}</p>
+  v.innerHTML = `${strip(esc(m.displayName || "내 정보"), "r_south")}
+    <div class="me-pet">${petHTML({ ...m, uid: S.me?.uid }, 84)}<p class="fine"><b>${PETS[petNo({ ...m, uid: S.me?.uid })]}</b>${esc(S.me?.email || "")}, ${isAdmin() ? "관리자" : "회원"}</p></div>
     <section class="sec" style="margin-top:22px">
       <form novalidate onsubmit="event.preventDefault(); App.saveName(this.querySelector('[type=submit]'))">
         ${field({ id: "me-name", label: "후기에 보일 이름", value: m.displayName || "", extra: 'maxlength="30" autocomplete="name"' })}
@@ -1320,12 +1482,12 @@ async function renderMe() {
 const ADMIN_TABS = [["apps", "앱"], ["users", "회원"], ["reviews", "후기"], ["trash", "지운 앱"], ["settings", "설정"]];
 async function renderAdmin(sub) {
   const v = $("#view");
-  v.innerHTML = strip("관리", "r_west", "10%") + skelRows(5);
+  v.innerHTML = strip("관리", "r_west") + skelRows(5);
   try { await Promise.all([loadApps(true), loadUsers(), loadAllReviews(), loadAiKey(true), loadGuideRun()]); }
-  catch (e) { console.warn(e); v.innerHTML = strip("관리", "r_west", "10%") + emptyHTML("offline"); return; }
+  catch (e) { console.warn(e); v.innerHTML = strip("관리", "r_west") + emptyHTML("offline"); return; }
   VIL = villages();
   if (S.tab !== "admin") return;
-  v.innerHTML = `${strip("관리", "r_west", "10%")}
+  v.innerHTML = `${strip("관리", "r_west")}
     <nav class="subnav" aria-label="관리 메뉴">${ADMIN_TABS.map(([k, t]) => `<a href="#/admin${k === "apps" ? "" : "/" + k}" ${sub === k ? 'aria-current="page"' : ""}>${t}${k === "trash" ? `<span id="trash-n"></span>` : ""}</a>`).join("")}</nav>
     ${sub === "apps" ? addHTML() : ""}<div id="admin-pane"></div>`;
   paintAdmin(); setPending();
@@ -1348,9 +1510,9 @@ function todoList() {
 }
 function todoHTML() {
   const L = todoList();
-  if (!L.length) return `<p class="done"><img src="jeju/art/harubang.webp?v=${ASSET_V}" alt="">지금 하실 일이 없어요. 나머지는 저절로 돌아가요.</p>`;
+  if (!L.length) return `<p class="done">${lamp(48)}지금 하실 일이 없어요. 나머지는 저절로 돌아가요.</p>`;
   return L.map(({ k, u, ap }) => `<div class="trow">${{
-    join: () => `<div><b>${esc(u.displayName || "이름 없는 분")}님이 기다리고 있어요</b><small>${esc(u.email || "")}</small></div><div class="btns"><button type="button" class="go" data-uid="${esc(u.uid)}" onclick="App.setUser(this.dataset.uid,'approved',this)">들여보내기</button><button type="button" class="btn-text" data-uid="${esc(u.uid)}" onclick="App.setUser(this.dataset.uid,'rejected',this)">거절</button></div>`,
+    join: () => `${petHTML(u)}<div><b>${esc(u.displayName || "이름 없는 분")}님이 기다리고 있어요</b><small>${esc(u.email || "")}</small></div><div class="btns"><button type="button" class="go" data-uid="${esc(u.uid)}" onclick="App.setUser(this.dataset.uid,'approved',this)">들여보내기</button><button type="button" class="btn-text" data-uid="${esc(u.uid)}" onclick="App.setUser(this.dataset.uid,'rejected',this)">거절</button></div>`,
     broken: () => `${appIco(ap, 44)}<div><b>‘${esc(nickOf(ap))}’ 앱이 ${ap.openFail}일째 안 열려요</b><small>주소가 바뀌었는지 봐 주세요</small></div><div class="btns"><button type="button" class="go" data-id="${esc(ap.id)}" onclick="App.appForm(this.dataset.id)">주소 고치기</button><button type="button" class="btn-text" data-id="${esc(ap.id)}" onclick="App.hideApp(this.dataset.id)">숨기기</button></div>`,
     ai: () => `<div><b>AI가 아직 연결되지 않았어요</b><small>연결하면 이름과 소개를 저절로 써요</small></div><div class="btns"><a class="go" href="#/admin/settings">연결하기</a></div>`,
     run: () => `<div><b>새벽 자동 실행이 멈췄어요</b><small>${guideRunText()}</small></div><div class="btns"><a class="go" href="${GUIDE_ACTION_URL}" target="_blank" rel="noopener">다시 켜기</a></div>`,
@@ -1420,7 +1582,7 @@ function trashPane() {
       <div class="btns"><button type="button" class="btn btn-line btn-sm" data-id="${esc(ap.id)}" onclick="App.restore(this.dataset.id)">되살리기</button><button type="button" class="btn-text" data-id="${esc(ap.id)}" onclick="App.purge(this.dataset.id,this)">완전히 지우기</button></div></li>`).join("")}</ul><p class="end">지운 앱 ${L.length}개가 전부예요.</p>`
     : `<div class="empty"><img src="jeju/art/house1.webp?v=${ASSET_V}" alt=""><b>지운 앱이 없어요</b><p>앱을 지우면 ${TRASH_DAYS}일 동안 여기에서 되살릴 수 있어요.</p></div>`;
 }
-const userRow = (u, acts) => `<li class="trow"><span class="avatar">${esc(initial(u.displayName))}</span><div><b>${esc(u.displayName || "(이름 없음)")}${u.role === "admin" ? ", 관리자" : ""}</b><small>${esc(u.email || "")}</small></div><div class="btns">${acts}</div></li>`;
+const userRow = (u, acts) => `<li class="trow">${petHTML(u)}<div><b>${esc(u.displayName || "(이름 없음)")}${u.role === "admin" ? ", 관리자" : ""}</b><small>${esc(u.email || "")}</small></div><div class="btns">${acts}</div></li>`;
 function usersPane() {
   const by = st => S.users.filter(u => u.status === st), pend = by("pending"), ok = by("approved"), no = by("rejected"), me = S.me?.uid;
   const b = (u, st, t, cls) => `<button type="button" class="${cls}" data-uid="${esc(u.uid)}" onclick="App.setUser(this.dataset.uid,'${st}',this)">${t}</button>`;
@@ -1443,7 +1605,7 @@ function settingsPane() {
   return `
     <section class="sec set" aria-labelledby="h-ai">
       <h2 id="h-ai">AI 연결</h2>
-      <p>앱 소개, 가이드 설명, 하르방에게 물어보기에 쓰는 Gemini API 키예요. 지금 상태: <b>${has ? `연결됨 (…${esc(S.aiKey.slice(-4))})` : "연결 안 됨"}</b></p>
+      <p>앱 소개, 가이드 설명, 꼬마 등대가 답할 때 쓰는 Gemini API 키예요. 지금 상태: <b>${has ? `연결됨 (…${esc(S.aiKey.slice(-4))})` : "연결 안 됨"}</b></p>
       <form novalidate onsubmit="event.preventDefault(); App.saveAiKey(this.querySelector('[type=submit]'))">
         ${field({ id: "set-key", label: has ? "새 키로 바꾸기" : "Gemini API 키", type: "password", placeholder: "AIza로 시작하는 키", hint: "키는 로그인한 회원만 읽을 수 있게 저장돼요. 아래 방법으로 사용처를 꼭 제한해 두세요.", auto: "off", pw: true })}
         <div class="acts"><button type="submit" class="btn btn-ink">저장</button>${has ? `<button type="button" class="btn btn-line" onclick="App.testAi(this)">${icon("i-ai")}연결 확인</button>` : ""}</div>
@@ -1614,7 +1776,7 @@ function reviewForm(ap, mine) {
 function appForm(id) {
   const ap = findApp(id); if (!ap) return;
   const kind = ap.apkUrl ? "apk" : "web";
-  FORM_ICON = ap.customIcon || "";
+  FORM_ICON = ap.customIcon || ""; FORM_PIN = !!ap.iconPin; FORM_AUTO = ap.autoIcon || "";
   FORM_DRAFT = null; FORM_SHOTS = []; FORM_SHOTS_DIRTY = false;
   const textIcon = FORM_ICON && !/^data:image\//i.test(FORM_ICON) ? FORM_ICON : "", auto = ap.autoDesc !== false;
   const listedOff = GUIDE_EXCLUDE.some(n => norm(ap.name).includes(norm(n)));   // 가이드 제외 목록에 든 앱
@@ -1642,9 +1804,9 @@ function appForm(id) {
       <details class="fold"><summary>아이콘</summary><div>
         <div class="ico-edit"><span id="f-ico-prev"></span><div class="acts" style="margin:0">
             <label class="btn btn-line btn-sm" for="f-ico-file">그림 고르기</label><input id="f-ico-file" type="file" accept="image/*" class="sr-only" onchange="App.iconFile(this)">
-            <button type="button" class="btn-text" onclick="App.iconAuto()">저절로 찾기</button></div></div>
+            <button type="button" class="btn-text" onclick="App.iconAuto()">앱 아이콘 따라가기</button></div></div>
         <input class="input" id="f-ico" value="${esc(textIcon)}" placeholder="이모지나 그림 주소 (선택)" aria-label="아이콘 이모지 또는 그림 주소" oninput="App.iconText(this.value)">
-        <p class="hint" style="margin-top:7px">비워 두면 앱 주소에서 저절로 찾아요. 안드로이드 앱은 그림을 골라 주세요.</p></div></details>
+        <p class="hint" style="margin-top:7px">앱에서 저절로 가져와요. 앱의 아이콘이 바뀌면 두 시간 안에 여기도 바뀌고, 안드로이드 앱은 새벽에 바뀌어요. 그림을 직접 고르면 그 그림을 계속 써요.</p></div></details>
 
       <details class="fold"><summary>가이드 사진</summary><div>
         ${listedOff ? `<p class="hint">이 앱은 가이드를 만들지 않아요. (제외한 앱: ${GUIDE_EXCLUDE.map(esc).join(", ")})</p>` : `
@@ -1719,7 +1881,7 @@ function shrinkShot(file, maxW = 540, maxH = 1200) {
 }
 function iconPreview() {
   const box = $("#f-ico-prev"); if (!box) return;
-  box.innerHTML = appIco({ name: gv("f-name") || "앱", url: $("#k-web")?.checked ? gv("f-url") : "", customIcon: FORM_ICON }, 64);
+  box.innerHTML = appIco({ name: gv("f-name") || "앱", url: $("#k-web")?.checked ? gv("f-url") : "", customIcon: FORM_ICON, iconPin: FORM_PIN, autoIcon: FORM_AUTO }, 64);
 }
 // 올린 그림을 256px 정사각형으로 줄여 저장 (투명 배경 유지)
 function compressImage(file, max = 256) {
@@ -1822,8 +1984,8 @@ function openChat() {
   if (topSheet("chat")) return;
   if (!CHAT_LOG.length) CHAT_LOG.push({ who: "bot", text: "혼저옵서예! 하고 싶은 일을 편하게 적어 주세요. 이 섬에 있는 앱 중에서 골라 드릴게요." });
   const s = openSheet({
-    kind: "chat", tall: true, title: "하르방에게 물어보기",
-    body: `<div class="chat-log" id="chat-log">${CHAT_LOG.map(msgHTML).join("")}</div>
+    kind: "chat", tall: true, title: "꼬마 등대에게 물어보기",
+    body: `<div class="keeper" id="keeper">${lamp(74)}<p id="keeper-say" role="status">하고 싶은 일을 말하면 불을 비춰 찾아 드려요.</p></div><div class="chat-log" id="chat-log">${CHAT_LOG.map(msgHTML).join("")}</div>
       <div class="chips" style="margin:0" id="chat-suggest">${CHAT_LOG.length < 2 ? SUGGEST.map(t => `<button type="button" data-t="${esc(t)}" onclick="App.askSuggest(this.dataset.t)">${esc(t)}</button>`).join("") : ""}</div>`,
     foot: `<form class="chat-form" onsubmit="event.preventDefault(); App.sendChat(this)"><label for="chat-in" class="sr-only">AI에게 물어볼 내용</label>
       <input id="chat-in" class="input" placeholder="예: 사진 정리하는 앱 있어?" autocomplete="off" enterkeyhint="send" maxlength="300">
@@ -1835,6 +1997,8 @@ function openChat() {
 function paintChat() {
   const box = $("#chat-log"); if (!box) return;
   box.innerHTML = CHAT_LOG.map(msgHTML).join("");
+  const wait = CHAT_LOG.some(m => m.wait), last = CHAT_LOG[CHAT_LOG.length - 1], k = $("#keeper");
+  if (k) { k.firstElementChild.classList.toggle("think", wait); $("#keeper-say").textContent = wait ? "불을 비춰 찾고 있어요." : last?.apps?.length ? `${last.apps.length}개를 찾았어요. 누르면 그 동네로 가요.` : "더 궁금한 것이 있으면 적어 주세요."; }
   const sg = $("#chat-suggest"); if (sg) sg.innerHTML = "";
   const body = topSheet("chat")?.el.querySelector(".sheet-body"); if (body) body.scrollTop = body.scrollHeight;
 }
@@ -1917,7 +2081,9 @@ const App = {
     if (s.length) { img.src = s.shift(); img.dataset.srcs = JSON.stringify(s); } else img.remove();
   },
   // 아이콘을 못 찾으면 16px짜리 기본 그림이 오는 경우가 있어, 너무 작으면 다음 후보로
-  icoCheck(img) { if (img.naturalWidth && img.naturalWidth < 32) App.icoNext(img); },
+  band(z) { openStop(z); MAP?.goZone(z); },
+  hop(e) { const r = e.target.closest("[data-hop]"); if (r && r !== App._hop) MAP?.hop(r.dataset.hop); App._hop = r; },
+  icoCheck(img) { if (img.naturalWidth && img.naturalWidth < 32) App.icoNext(img); else img.classList.add("on"); },
 
   /* 찾기 */
   onSearch: debounce(v => {
@@ -2074,11 +2240,11 @@ const App = {
   async iconFile(input) {
     const file = input.files?.[0]; if (!file) return;
     if (!file.type.startsWith("image/")) { toast("이미지 파일만 올릴 수 있어요.", "bad"); return; }
-    try { FORM_ICON = await compressImage(file); $("#f-ico").value = ""; iconPreview(); toast("아이콘 이미지를 골랐어요. 저장해야 반영돼요."); }
+    try { FORM_ICON = await compressImage(file); FORM_PIN = true; $("#f-ico").value = ""; iconPreview(); toast("아이콘 이미지를 골랐어요. 저장해야 반영돼요."); }
     catch { toast("이미지를 읽지 못했어요. 다른 파일로 해 주세요.", "bad"); }
   },
-  iconText(v) { FORM_ICON = v.trim(); iconPreview(); },
-  iconAuto() { FORM_ICON = ""; $("#f-ico").value = ""; iconPreview(); },
+  iconText(v) { FORM_ICON = v.trim(); FORM_PIN = !!FORM_ICON; iconPreview(); },
+  iconAuto() { FORM_ICON = ""; FORM_PIN = false; $("#f-ico").value = ""; iconPreview(); },
   // AI 소개가 마음에 안 들면: 처음에 직접 썼던 소개로 되돌리고 AI 자동 쓰기는 끔
   useOrig() {
     const ap = findApp($("#app-form").dataset.id); if (!ap?.descManual) return;
@@ -2141,7 +2307,7 @@ const App = {
       const d = {
         category: gv("f-cat"),
         url: apk ? "" : gv("f-url").trim(), apkUrl: apk ? gv("f-apk").trim() : "",
-        customIcon: FORM_ICON || "",
+        customIcon: FORM_ICON || "", iconPin: FORM_PIN,
         autoDesc: auto, aiMemo: gv("f-memo").trim(),
       };
       const gBox = $("#f-guide"); if (gBox) d.noGuide = !gBox.checked;
@@ -2174,7 +2340,7 @@ const App = {
       }
       d.name = name || ap.name || nameFromUrl(link);
       if (gv("f-name").trim() && d.name !== ap.name) d.nameAuto = false;             // 직접 지은 이름은 자동 실행이 건드리지 않음
-      if ((d.url || d.apkUrl) !== (ap.url || ap.apkUrl)) d.openFail = 0;              // 주소를 고쳤으면 '안 열려요'를 지움
+      if ((d.url || d.apkUrl) !== (ap.url || ap.apkUrl)) Object.assign(d, { openFail: 0, autoIcon: "", iconSig: "" });   // 주소를 고쳤으면 '안 열려요'와 예전 아이콘을 지움
       // 직접 올린 가이드 사진: AI가 바로 화면마다 한 줄 설명을 붙임
       let gd = null;
       if (FORM_SHOTS_DIRTY) {
@@ -2317,9 +2483,9 @@ function resetSession() {
   for (const k in GUIDE_CACHE) delete GUIDE_CACHE[k];
 }
 function routeByStatus() {
-  if (S.meData.status === "pending") renderStatus("pending");
-  else if (S.meData.status === "rejected") renderStatus("rejected");
-  else enterApp();
+  if (S.meData.status === "pending") { renderStatus("pending"); hideSplash(); }
+  else if (S.meData.status === "rejected") { renderStatus("rejected"); hideSplash(); }
+  else enterApp().finally(hideSplash);
 }
 // '열기'를 누른 앱을 기억 (목록·지도·설명 어디서 눌러도)
 document.addEventListener("click", e => { const a = e.target.closest?.("[data-open]"); if (a) { App.opened(a.dataset.open); setTimeout(syncMap, 600); } });
@@ -2341,7 +2507,7 @@ async function checkUpdate() {
     location.reload();
   } catch {}
 }
-checkUpdate();
+setTimeout(checkUpdate, 7000);              // 첫 화면이 다 열린 뒤에 확인
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   if (Date.now() - LAST_CHECK > 10 * 60e3) checkUpdate();
@@ -2351,24 +2517,25 @@ document.addEventListener("visibilitychange", () => {
 
 // 시작 화면이 3초 넘게 걸리면 지금 무엇을 기다리는지 보여 줌
 let BOOT_STEP = "로그인 확인 중", BOOT_SLOW = false;
-function bootStep(t) { BOOT_STEP = t; if (BOOT_SLOW) { const p = $("#splash p"); if (p) p.textContent = t + "…"; } }
+function bootStep(t) { BOOT_STEP = t; if (BOOT_SLOW) { const p = $("#splash:not(.slow) #sp-step"); if (p) p.textContent = t; } }
 setTimeout(() => { BOOT_SLOW = true; bootStep(BOOT_STEP); }, 3000);
 // 이 기기에 저장해 둔 지난번 회원 정보 — 다음에 열 때 서버를 기다리지 않고 바로 시작 (진짜 권한은 보안 규칙이 지킴)
 const meCache = {
   key: uid => "ks_me_" + uid,
   get(uid) { try { return JSON.parse(store.get(this.key(uid)) || "null"); } catch { return null; } },
-  set(uid, d) { store.set(this.key(uid), JSON.stringify({ status: d.status, role: d.role, displayName: d.displayName || "", email: d.email || "" })); },
+  set(uid, d) { store.set(this.key(uid), JSON.stringify({ status: d.status, role: d.role, displayName: d.displayName || "", email: d.email || "", pet: d.pet })); },
   del(uid) { store.del(this.key(uid)); },
 };
 
 onAuthStateChanged(auth, async user => {
   if (UNSUB_USER) { UNSUB_USER(); UNSUB_USER = null; }
   LAST_STATUS = null;
-  if (!user) { resetSession(); hideSplash(); renderLogin(); movedNotice(); return; }
+  if (!user) { resetSession(); renderLogin(); hideSplash(); movedNotice(); return; }
   S.me = user;
   // 전에 들어온 적 있는 기기면 지난번 회원 정보로 바로 화면을 열고, 최신 정보는 아래 실시간 구독으로 맞춤
   const cached = meCache.get(user.uid);
-  if (cached?.status) { S.meData = cached; hideSplash(); LAST_STATUS = cached.status; routeByStatus(); }
+  if (!/pending|rejected/.test(cached?.status)) loadApps().catch(() => {});      // 회원 확인을 기다리는 동안 앱 목록도 함께 받기 시작
+  if (cached?.status) { S.meData = cached; LAST_STATUS = cached.status; routeByStatus(); }
   else bootStep("회원 정보 받는 중");
   let creating = false;
   // 회원 문서를 실시간으로 지켜봄 — 관리자가 승인하면 다시 로그인하지 않아도 바로 들어감
@@ -2384,7 +2551,6 @@ onAuthStateChanged(auth, async user => {
     const prevRole = S.meData?.role;
     S.meData = snap.data();
     meCache.set(user.uid, S.meData);
-    hideSplash();
     // 관리자 이메일인데 회원 정보가 아직 '일반 회원'이면 스스로 관리자로 고쳐 둠
     if (isAdminEmail(user.email) && (S.meData.role !== "admin" || S.meData.status !== "approved")) {
       updateDoc(doc(db, "users", user.uid), { role: "admin", status: "approved" }).catch(e => console.warn("관리자 지정 실패", e));

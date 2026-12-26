@@ -1,7 +1,7 @@
 # KS 앱스토어 — 초간단 가이드 · AI 소개 자동 만들기
 # 매일 새벽 3시(한국 시간): 앱마다 화면을 찍어 보고, 바뀐 앱만 AI가 가이드와 소개를 새로 씁니다.
 #   안 열리는 앱을 표시하고, 지운 지 30일이 지난 앱을 정리합니다.
-# 두 시간마다: 막 올라온 앱이 있는지만 보고, 있으면 그 앱만 바로 처리합니다. 없으면 1분 안에 끝납니다.
+# 두 시간마다: 앱 아이콘이 바뀌었는지 보고, 막 올라온 앱이 있으면 그 앱만 바로 처리합니다. 없으면 1분 안에 끝납니다.
 # 손으로 돌리기: GitHub 저장소 → Actions → 이 작업 → Run workflow
 # 필요한 비밀값(Settings → Secrets and variables → Actions):
 #   FIREBASE_SERVICE_ACCOUNT  (필수) Firebase 서비스 계정 키 파일 내용
@@ -50,6 +50,14 @@ jobs:
         working-directory: scripts
         timeout-minutes: 15
         run: npm install --no-audit --no-fund --loglevel=error
+
+      - name: 앱 아이콘 따라가기 (바뀐 앱만)
+        working-directory: scripts
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node update-icons.mjs
 
       - name: 새 앱이 있는지 보기 (두 시간마다 도는 가벼운 확인)
         id: fresh
